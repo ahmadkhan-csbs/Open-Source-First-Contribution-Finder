@@ -83,6 +83,7 @@ async function searchIssues(rawQuery) {
   }
 
   const sequence = ++searchSequence;
+  currentIssues = [];
   searchButton.disabled = true;
   searchButton.innerHTML = "Finding issues <span aria-hidden=\"true\">…</span>";
   statusMessage.hidden = true;
@@ -96,6 +97,7 @@ async function searchIssues(rawQuery) {
       fetchIssueSearch(keywordQuery, isRepository),
       fetchIssueSearch(beginnerQuery),
     ]);
+    if (sequence !== searchSequence) return;
     const issueById = new Map();
     [...(data.items || []), ...(beginnerData.items || [])].forEach((issue) => {
       if (!issue.pull_request) issueById.set(issue.id, issue);
