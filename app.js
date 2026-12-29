@@ -93,11 +93,16 @@ async function searchIssues(rawQuery) {
 
   try {
     const { keywordQuery, beginnerQuery, isRepository } = buildGithubQueries(query);
-    const [data, beginnerData] = await Promise.all([
+    const searches = await Promise.allSettled([
       fetchIssueSearch(keywordQuery, isRepository),
       fetchIssueSearch(beginnerQuery),
     ]);
     if (sequence !== searchSequence) return;
+    const available = searches.filter(result => result.status === "fulfilled");
+    if (!available.length) throw searches[0].reason;
+    const partial = available.length === 1;
+    const data = available[0].value;
+    const beginnerData = available[1]?.value ?? {};
     const issueById = new Map();
     [...(data.items || []), ...(beginnerData.items || [])].forEach((issue) => {
       if (!issue.pull_request) issueById.set(issue.id, issue);
@@ -119,7 +124,10 @@ async function searchIssues(rawQuery) {
     const matchCount = Number(data.total_count || 0);
     resultsCount.textContent = `${matchCount.toLocaleString()} open issue${matchCount === 1 ? "" : "s"} found · showing up to ${currentIssues.length} ranked by first-contribution fit`;
 
-    if (!currentIssues.length) {
+    if (partial) {
+      resultsCount.textContent = `Partial results · ${currentIssues.length} shown`;
+      showMessage("One GitHub search failed. Try again later for the complete list.");
+    } else if (!currentIssues.length) {
       showMessage(`No open issues found for “${query}”. Try a broader topic, a programming language, or an owner/repository name.`);
     }
     renderIssues();
