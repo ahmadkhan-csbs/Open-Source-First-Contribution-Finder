@@ -430,9 +430,8 @@ function createStat(icon, text) {
 }
 
 function findFilePaths(body) {
-  return [...new Set((body.match(/(?:^|\s)(?:[\w.-]+\/)*[\w.-]+\.(?:js|jsx|ts|tsx|py|go|rs|md|css|html|json)\b/g) || [])
-    .map((path) => path.trim())
-    .slice(0, 2))];
+  return [...new Set((body.match(/(?:^|[\s`(\[])(?:[\w.-]+\/)*[\w.-]+\.(?:js|jsx|ts|tsx|py|go|rs|md|css|html|json)\b/g) || [])
+    .map((path) => path.replace(/^[\s`(\[]+/, '')))].slice(0, 2);
 }
 
 function summarize(text) {
