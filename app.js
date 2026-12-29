@@ -76,7 +76,7 @@ issueList.addEventListener("click", (event) => {
 });
 
 async function searchIssues(rawQuery) {
-  const query = rawQuery.trim();
+  const query = rawQuery.replace(/"/g, "").trim();
   if (!query) {
     searchInput.focus();
     return;
@@ -136,7 +136,7 @@ async function searchIssues(rawQuery) {
 }
 
 function buildGithubQueries(query) {
-  const safeTerm = query.replace(/"/g, "").replace(/\s+/g, " ");
+  const safeTerm = query.replace(/^https?:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/?$/i, "$1").replace(/\s+/g, " ");
   const isRepository = /^[\w.-]+\/[\w.-]+$/.test(safeTerm);
   const keywordQuery = isRepository
     ? `repo:${safeTerm} is:issue is:open`
