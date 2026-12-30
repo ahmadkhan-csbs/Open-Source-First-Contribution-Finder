@@ -134,13 +134,14 @@ async function searchIssues(rawQuery) {
         activityChecked: checkedRepositories.has(repo),
         ...scoreIssue(issue, repoActivity.get(repo)),
       };
-    }).sort((a, b) => b.score - a.score).slice(0, 30);
+    });
 
-    const matchCount = Number(data.total_count || 0);
-    resultsCount.textContent = `${matchCount.toLocaleString()} open issue${matchCount === 1 ? "" : "s"} found · showing up to ${currentIssues.length} ranked by first-contribution fit`;
+    const shown = Math.min(currentIssues.length, 30);
+    const matchCount = Math.max(currentIssues.length, Number(data.total_count || 0));
+    resultsCount.textContent = `${matchCount.toLocaleString()} open issue${matchCount === 1 ? "" : "s"} found · showing ${shown}`;
 
     if (partial) {
-      resultsCount.textContent = `Partial results · ${currentIssues.length} shown`;
+      resultsCount.textContent = `Partial results · ${shown} shown`;
       showMessage("One GitHub search failed. Try again later for the complete list.");
     } else if (!currentIssues.length) {
       showMessage(`No open issues found for “${query}”. Try a broader topic, a programming language, or an owner/repository name.`);
@@ -320,7 +321,7 @@ function renderIssues() {
     issues.sort((a, b) => b.score - a.score);
   }
 
-  issueList.replaceChildren(...issues.map(renderIssue));
+  issueList.replaceChildren(...issues.slice(0, 30).map(renderIssue));
 }
 
 function renderIssue(result) {
