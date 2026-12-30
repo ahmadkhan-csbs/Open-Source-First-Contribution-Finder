@@ -27,6 +27,7 @@ const COMPLEXITY_SIGNALS = [
 const form = document.querySelector("#search-form");
 const searchInput = document.querySelector("#search-input");
 const clearSearch = document.querySelector("#clear-search");
+const unassignedOnly = document.querySelector("#unassigned-only");
 const searchButton = document.querySelector("#search-button");
 const sortSelect = document.querySelector("#sort-select");
 const issueList = document.querySelector("#issue-list");
@@ -73,6 +74,10 @@ document.querySelectorAll(".search-chip").forEach((chip) => {
     clearSearch.hidden = false;
     searchIssues(chip.dataset.query);
   });
+});
+
+unassignedOnly.addEventListener("change", () => {
+  if (searchInput.value.trim()) searchIssues(searchInput.value);
 });
 
 sortSelect.addEventListener("change", () => {
@@ -167,9 +172,10 @@ function buildGithubQueries(query) {
   if (link) safeTerm = link[1].replace(/\.git$/i, "");
   else if (/^[\w.-]+\/[\w.-]+\/$/.test(safeTerm)) safeTerm = safeTerm.slice(0, -1);
   const isRepository = /^[\w.-]+\/[\w.-]+$/.test(safeTerm);
-  const keywordQuery = isRepository
+  const baseQuery = isRepository
     ? `repo:${safeTerm} is:issue is:open`
     : `"${safeTerm}" is:issue is:open`;
+  const keywordQuery = unassignedOnly.checked ? baseQuery + " no:assignee" : baseQuery;
   const beginnerQuery = `${keywordQuery} label:"good first issue"`;
   return { keywordQuery, beginnerQuery, isRepository };
 }
@@ -361,6 +367,7 @@ function renderIssue(result) {
 
   const tags = document.createElement("div");
   tags.className = "issue-tags";
+  if (issue.assignee || issue.assignees?.length) tags.append(createTag("Assigned"));
   if (language) tags.append(createTag(language));
   issue.labels.slice(0, 4).forEach((label) => {
     const tag = createTag(label.name);
