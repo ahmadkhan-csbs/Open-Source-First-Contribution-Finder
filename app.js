@@ -688,6 +688,7 @@ function setMode(savedOnly) {
 $("guide").onclick = () =>
   dialog(
     "How OpenStart works",
+    link("first-pull-request.html", "Read the first pull request guide ↗"),
     el(
       "p",
       "",
@@ -725,18 +726,87 @@ $("info").onclick = (e) => {
 };
 $("explore").onclick = () => setMode(false);
 $("saved").onclick = () => setMode(true);
-$("share").onclick = async () => {
-  const url = location.href;
-  try {
-    await navigator.clipboard.writeText(url);
-    notify("Search link copied");
-  } catch {
-    const field = el("input");
-    field.readOnly = true;
-    field.value = url;
-    field.setAttribute("aria-label", "Search link");
-    dialog("Copy your search link", field);
-    field.select();
+function shareField(name, value, action, success, feedback) {
+  const field = el("input");
+  field.readOnly = true;
+  field.value = value;
+  field.setAttribute("aria-label", name);
+  field.onclick = () => field.select();
+  const copy = button(action, "secondary", async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      feedback.textContent = success;
+    } catch {
+      field.focus();
+      field.select();
+      feedback.textContent = "Selected. Use your device’s Copy command.";
+    }
+  });
+  const row = el("div", "share-row");
+  row.append(field, copy);
+  return row;
+}
+
+$("share").onclick = () => {
+  // Share only the submitted filters. Keep unsent input, fragments and bookmarks local.
+  const url = new URL(location.href);
+  url.hash = "";
+  const feedback = el("div", "share-status");
+  feedback.setAttribute("role", "status");
+  const badge = el("img", "badge");
+  badge.src = "assets/badge.svg";
+  const badgeUrl = new URL(
+    "assets/badge.svg",
+    document.querySelector('link[rel="canonical"]').href,
+  );
+  badge.alt = "OpenStart — Explore issues";
+  badge.width = 214;
+  badge.height = 30;
+  const markdown = `[![Explore issues on OpenStart](${badgeUrl.href})](${url.href.replaceAll("(", "%28").replaceAll(")", "%29")})`;
+  dialog(
+    "Share this search",
+    el(
+      "p",
+      "",
+      "Anyone with the link can see these keywords and filters. Results update as issues change. Your saved list stays private.",
+    ),
+    shareField(
+      "Search link",
+      url.href,
+      "Copy link",
+      "Search link copied",
+      feedback,
+    ),
+    el("h3", "", "Add a badge to your README"),
+    el(
+      "p",
+      "",
+      "Paste the Markdown into a project or community page to invite people to explore this search.",
+    ),
+    badge,
+    shareField(
+      "README badge Markdown",
+      markdown,
+      "Copy Markdown",
+      "Badge Markdown copied",
+      feedback,
+    ),
+    feedback,
+  );
+  if (navigator.share) {
+    const share = button("Share via apps", "primary", async () => {
+      try {
+        await navigator.share({
+          title: "OpenStart",
+          text: "Explore open GitHub issues on OpenStart",
+          url: url.href,
+        });
+      } catch (error) {
+        if (error.name !== "AbortError")
+          feedback.textContent = "Sharing unavailable. Use Copy link instead.";
+      }
+    });
+    $("panel").append(share);
   }
 };
 $("search-form").onsubmit = (e) => {

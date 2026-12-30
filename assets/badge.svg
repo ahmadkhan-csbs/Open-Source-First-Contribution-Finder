@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="214" height="30" viewBox="0 0 214 30" role="img" aria-label="OpenStart — Explore issues">
+  <rect width="214" height="30" rx="6" fill="#643ee0"/>
+  <path d="M6 0H102V30H6Q0 30 0 24V6Q0 0 6 0" fill="#201e39"/>
+  <path d="M15 6Q16 14 24 15Q16 16 15 24Q14 16 6 15Q14 14 15 6" fill="#ffe380"/>
+  <g fill="white" font-family="DejaVu Sans,Arial,sans-serif" font-size="12" font-weight="bold">
+    <text x="25" y="19.5">OpenStart</text>
+    <text x="109" y="19.5">Explore issues</text>
+  </g>
+</svg>

@@ -10,7 +10,7 @@ body:
     id: search
     attributes:
       label: Public search link
-      description: Use Copy search link on the results page if your search is safe to share.
+      description: Choose Share search → Copy link on the results page if your search is safe to share.
       placeholder: https://ahmadkhan-csbs.github.io/Open-Source-First-Contribution-Finder/?lang=Python
   - type: textarea
     id: steps

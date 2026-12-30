@@ -10,9 +10,17 @@ Find an open GitHub issue you can start working on today. Filter by programming 
 
 1. **Pick a language** or paste a GitHub repository link. OpenStart starts with unassigned issues labelled `good first issue` in public, unarchived repositories.
 2. **Narrow the results** with a keyword like `accessibility`. Try **Help wanted** or **All labels** if your project has few beginner issues.
-3. **Bookmark a few candidates** or use **Copy search link** to share the same filters with a friend.
+3. **Bookmark a few candidates** or use **Share search → Copy link** to share the same filters with a friend.
 4. **Choose Start here** to check the current issue status, see what affected its score and find files mentioned in the description.
 5. **Read the comments, related pull requests and contribution rules** before starting. Someone may already be working on an unassigned issue. Check how the project handles claims, then send a focused change with test results.
+
+[Read the first pull request walkthrough](https://ahmadkhan-csbs.github.io/Open-Source-First-Contribution-Finder/first-pull-request.html) for an example issue, a maintainer comment and the Git commands to submit a change.
+
+## Share a search with your community
+
+[![Explore issues on OpenStart](https://ahmadkhan-csbs.github.io/Open-Source-First-Contribution-Finder/assets/badge.svg)](https://ahmadkhan-csbs.github.io/Open-Source-First-Contribution-Finder/)
+
+Enter your public `owner/repo` or choose a language. Check the results, then select **Share search → Copy Markdown**. Paste the badge into your README. It opens the same filters with current GitHub results. A study group can also use **Copy link** to send a shared starting point. The badge does not display a static issue count.
 
 ## How results are ranked
 

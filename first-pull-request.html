@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>How to make your first GitHub pull request · OpenStart</title>
+    <meta
+      name="description"
+      content="Find a good first issue, check if someone has claimed it and open a focused GitHub pull request. Includes example comments, Git commands and a test checklist."
+    />
+    <link
+      rel="canonical"
+      href="https://ahmadkhan-csbs.github.io/Open-Source-First-Contribution-Finder/first-pull-request.html"
+    />
+    <meta property="og:type" content="article" />
+    <meta
+      property="og:title"
+      content="How to make your first GitHub pull request"
+    />
+    <meta
+      property="og:description"
+      content="From an unassigned issue to a tested change, with a worked example and Git commands."
+    />
+    <meta
+      property="og:url"
+      content="https://ahmadkhan-csbs.github.io/Open-Source-First-Contribution-Finder/first-pull-request.html"
+    />
+    <meta
+      property="og:image"
+      content="https://ahmadkhan-csbs.github.io/Open-Source-First-Contribution-Finder/docs/share.png"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="assets/mark.svg" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body class="guide-page">
+    <header>
+      <div class="wrap bar">
+        <a class="brand" href="./"
+          ><img
+            src="assets/mark.svg"
+            width="34"
+            height="34"
+            alt=""
+          />OpenStart</a
+        ><a class="github" href="./">Explore issues</a>
+      </div>
+    </header>
+    <main>
+      <h1>Your first GitHub<br /><span>pull request</span></h1>
+      <p>
+        A small change is easier to finish when you know exactly how to test it.
+        Say the README tells newcomers to open a demo, but the link returns a
+        404. Here’s how to turn that into a useful first contribution.
+      </p>
+      <h2>1. Find a task you can verify</h2>
+      <p>
+        Try a live search for
+        <a href="./?label=documentation&amp;sort=comments"
+          >documentation issues</a
+        >
+        or good first issues in <a href="./?lang=Python">Python</a>,
+        <a href="./?lang=JavaScript">JavaScript</a> or
+        <a href="./?lang=TypeScript">TypeScript</a>. Bookmark two or three. Pick
+        one where you can explain the current problem and the expected result in
+        a sentence.
+      </p>
+      <p>
+        For the broken demo, check the link yourself. Find the official
+        replacement in the project’s release notes or deployment docs. If you
+        can’t confirm the intended URL, ask the maintainer.
+      </p>
+      <h2>2. Check whether it’s available</h2>
+      <p>
+        Choose <strong>Start here</strong> to refresh the assignment status. An
+        unassigned issue can still have a contributor working on it. Read the
+        latest comments, look for linked pull requests and check the project’s
+        CONTRIBUTING file. Follow its rules for claiming work and using tools.
+      </p>
+      <p>
+        If the project welcomes a comment, make it specific. Here’s one example
+        after confirming the 404.
+      </p>
+      <blockquote>
+        “I reproduced the 404 on the README demo link. I found a working URL in
+        the deployment docs. Is anyone already updating this link?”
+      </blockquote>
+      <h2>3. Work on a branch in your fork</h2>
+      <p>
+        Use GitHub’s <strong>Fork</strong> button. Copy the clone URL from your
+        fork and use it in place of the example below. For a code change, read
+        the setup instructions before running anything locally.
+      </p>
+      <pre><code>git clone https://github.com/YOUR-USERNAME/REPOSITORY.git
+cd REPOSITORY
+git switch -c fix/readme-demo-link</code></pre>
+      <p>
+        Edit the link, preview the rendered Markdown and open the destination in
+        a signed-out browser. Make sure the page shows the right project and
+        works without your account.
+      </p>
+      <pre><code>git diff -- README.md
+git add README.md
+git diff --cached --check
+git diff --cached
+git commit -m "Fix the demo link in the README"
+git push -u origin HEAD</code></pre>
+      <h2>4. Explain your verification</h2>
+      <p>
+        Choose <strong>Compare &amp; pull request</strong> on GitHub. Check that
+        the base is the original project’s requested branch and the head is your
+        fork’s change. Follow the project template. A helpful description
+        answers three questions.
+      </p>
+      <ol>
+        <li>
+          Which issue did you reproduce? Link the issue and describe the broken
+          behavior.
+        </li>
+        <li>What changed? Explain where the new destination came from.</li>
+        <li>
+          What did you test? Report the actual result and mention any checks you
+          couldn’t run.
+        </li>
+      </ol>
+      <p>
+        Read the diff once more before submitting. If reviewers ask for changes,
+        push them to the same branch. GitHub updates the existing pull request.
+      </p>
+      <a class="primary" href="./">Find a good first issue →</a>
+    </main>
+    <footer class="wrap">
+      <span
+        >Built by
+        <a href="https://github.com/ahmadkhan-csbs">Ahmad Khan</a></span
+      ><a
+        href="https://github.com/ahmadkhan-csbs/Open-Source-First-Contribution-Finder"
+        >GitHub ↗</a
+      >
+    </footer>
+  </body>
+</html>
