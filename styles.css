@@ -984,3 +984,9 @@ dialog h2 {
     margin: 32px auto;
   }
 }
+
+#message .link {
+  margin-top: 14px;
+  justify-content: center;
+  text-decoration: underline;
+}

@@ -305,19 +305,28 @@ async function getPage(number, signal) {
     signal,
     headers: { Accept: "application/vnd.github+json" },
   });
-  if ([403, 429].includes(response.status)) {
+  if (response.status === 403 || response.status === 429) {
+    const retry = response.headers.get("retry-after");
+    const exhausted = response.headers.get("x-ratelimit-remaining") === "0";
+    if (response.status === 403 && !retry && !exhausted)
+      throw Error(
+        "GitHub declined this request. Check the search or try again later.",
+      );
     const reset = Number(response.headers.get("x-ratelimit-reset")) * 1000;
-    const when =
-      reset > Date.now()
-        ? " after " +
-          new Date(reset).toLocaleTimeString([], {
-            hour: "2-digit",
-            minute: "2-digit",
-          })
-        : " in a minute";
+    const date =
+      retry && !/^\d+$/.test(retry)
+        ? Date.parse(retry)
+        : Date.now() + Number(retry) * 1000;
+    const seconds = Math.ceil(
+      (Math.max(date || 0, exhausted ? reset : 0) - Date.now()) / 1000,
+    );
+    const delay =
+      seconds > 0
+        ? ` in ${seconds} second${seconds === 1 ? "" : "s"}`
+        : " later";
     throw Error(
       "GitHub is limiting searches. Try again" +
-        when +
+        delay +
         " or browse your saved issues.",
     );
   }
@@ -405,6 +414,11 @@ async function load(append = false) {
     message(
       text,
       button("Try again", "secondary", () => load(append)),
+    );
+    const direct = new URL("https://github.com/issues");
+    direct.searchParams.set("q", activeQuery);
+    $("message").append(
+      link(direct.href, "Open this search on GitHub ↗", "link"),
     );
     $("more").hidden = true;
   } finally {

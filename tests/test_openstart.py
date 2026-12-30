@@ -44,6 +44,7 @@ class BrowserTests(unittest.TestCase):
         self.queries = []
         self.items = [issue(1), issue(2), issue(3, "demo/web")]
         self.status = 200
+        self.headers = {}
         self.detail = {"state": "open", "assignees": []}
         self.page.route("**/*", self.route)
 
@@ -62,7 +63,7 @@ class BrowserTests(unittest.TestCase):
                 params = parse_qs(url.query)
                 self.queries.append(params)
                 offset = (int(params["page"][0]) - 1) * 30
-                return route.fulfill(status=self.status, json={
+                return route.fulfill(status=self.status, headers=self.headers, json={
                     "items": self.items[offset:offset + 30],
                     "total_count": len(self.items),
                 })
@@ -246,3 +247,17 @@ class BrowserTests(unittest.TestCase):
         expect(p.locator("article")).to_have_count(61)
         self.assertEqual(len(self.queries), 3)
         self.assertEqual(self.queries[0]["q"], self.queries[-1]["q"])
+
+    def test_direct_search_preserves_filters_when_limited(self):
+        self.status = 429
+        self.headers = {"retry-after": "90", "access-control-expose-headers": "Retry-After"}
+        p = self.open("?lang=C%2B%2B&q=demo%2Fkit")
+        expect(p.locator("#message")).to_contain_text("90 seconds")
+        href = p.locator("#message a").get_attribute("href")
+        self.assertEqual(urlsplit(href).hostname, "github.com")
+        self.assertEqual(parse_qs(urlsplit(href).query)["q"], self.queries[-1]["q"])
+
+    def test_permission_error_does_not_claim_a_rate_limit(self):
+        self.status = 403
+        p = self.open()
+        expect(p.locator("#message")).to_contain_text("declined")
