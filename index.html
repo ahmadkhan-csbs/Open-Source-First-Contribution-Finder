@@ -1,126 +1,227 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8" />
+    <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OpenStart — Find your first open-source issue</title>
     <meta
       name="description"
-      content="Find approachable open-source issues and get a clear first-contribution plan with OpenStart."
+      content="Find open GitHub issues by language, label and availability. Save a shortlist and get practical steps for your first pull request."
     />
-    <meta name="theme-color" content="#f6f6f1" />
-    <title>OpenStart — Find your first open-source issue</title>
+    <meta name="referrer" content="no-referrer" />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      property="og:image:alt"
+      content="OpenStart issue search with language and label filters"
+    />
+    <meta
+      property="og:title"
+      content="OpenStart — Find your first open-source issue"
+    />
+    <meta
+      property="og:description"
+      content="Explore beginner-friendly issues, save a shortlist and plan your first pull request. No sign-in required."
+    />
+    <meta
+      property="og:image"
+      content="https://openstart-pink.vercel.app/docs/preview.jpg"
+    />
+    <meta name="theme-color" content="#6541de" />
+    <link rel="icon" href="assets/mark.svg" />
+    <link
+      rel="preload"
+      href="assets/dm-sans.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <link rel="preconnect" href="https://api.github.com" />
     <link rel="stylesheet" href="styles.css" />
-    <script src="app.js" defer></script>
+    <script defer src="app.js"></script>
   </head>
   <body>
-    <header class="topbar">
-      <a class="brand" href="#" aria-label="OpenStart home">
-        <span class="brand-mark" aria-hidden="true">fp</span>
-        <span>openstart<span class="brand-period">.</span></span>
-      </a>
-      <a class="top-link" href="https://github.com" target="_blank" rel="noreferrer">
-        Powered by GitHub <span aria-hidden="true">↗</span>
-      </a>
+    <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="bookmark" viewBox="0 0 24 24">
+        <path d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-5-7 5Z" />
+      </symbol>
+      <symbol id="search" viewBox="0 0 24 24">
+        <circle cx="10" cy="10" r="7" />
+        <path d="m15 15 6 6" />
+      </symbol>
+      <symbol id="repo" viewBox="0 0 24 24">
+        <path d="M5 18V5a2 2 0 012-2h12v14H7a2 2 0 000 4h12v-4M9 7h6" />
+      </symbol>
+      <symbol id="link" viewBox="0 0 24 24">
+        <path
+          d="m10 14 4-4m-4-3 3-3a5 5 0 017 7l-3 3m-3 3-3 3a5 5 0 01-7-7l3-3"
+        />
+      </symbol>
+      <symbol id="chat" viewBox="0 0 24 24">
+        <path d="M3 4h18v13H9l-6 4Z" />
+      </symbol>
+      <symbol id="clock" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v5l4 2" />
+      </symbol>
+      <symbol id="star" viewBox="0 0 24 24">
+        <path d="m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z" />
+      </symbol>
+      <symbol id="arrow" viewBox="0 0 24 24">
+        <path d="M4 12h16m-6-6 6 6-6 6" />
+      </symbol>
+      <symbol id="code" viewBox="0 0 24 24">
+        <path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18" />
+      </symbol>
+      <symbol id="label" viewBox="0 0 24 24">
+        <path d="M3 3h9l9 9-9 9-9-9Z" />
+        <circle cx="8" cy="8" r="1" />
+      </symbol>
+    </svg>
+    <a class="skip" href="#results">Skip to issues</a>
+    <header>
+      <div class="wrap bar">
+        <a class="brand" href="./"
+          ><img
+            src="assets/mark.svg"
+            width="34"
+            height="34"
+            alt=""
+          />OpenStart</a
+        >
+        <nav aria-label="Main">
+          <button id="explore" aria-current="page">Explore</button>
+          <button id="saved">
+            <svg aria-hidden="true"><use href="#bookmark" /></svg>Saved
+            <span id="saved-count">0</span>
+          </button>
+          <button id="guide">How it works</button>
+        </nav>
+        <a
+          class="github"
+          href="https://github.com/ahmadkhan-csbs/Open-Source-First-Contribution-Finder"
+          target="_blank"
+          rel="noopener noreferrer"
+          ><svg aria-hidden="true"><use href="#star" /></svg>Star on GitHub</a
+        >
+      </div>
     </header>
-
     <main>
-      <section class="hero" aria-labelledby="hero-title">
-        <div class="hero-copy">
-          <h1 id="hero-title">Your first contribution<br />is <span>closer than you think.</span></h1>
-          <p class="hero-description">
-            Find issues that fit your skills, understand why they’re approachable, and get a clear path to your first pull request.
-          </p>
-        </div>
-        <div class="hero-stamp" aria-hidden="true">
-          <span class="stamp-spark">✳</span>
-          <span>small steps.<br />real impact.</span>
-        </div>
-      </section>
-
-      <section class="search-panel" aria-label="Search open-source issues">
-        <form id="search-form">
-          <label class="search-label" for="search-input">What are you interested in?</label>
-          <div class="search-row">
-            <div class="search-input-wrap">
-              <span class="search-icon" aria-hidden="true">⌕</span>
-              <input
-                id="search-input"
-                name="query"
-                type="search"
-                placeholder="Try “react”, “python”, or owner/repo"
-                autocomplete="off"
-                required
-                maxlength="100"
-                aria-describedby="search-hint"
-              />
-              <button class="clear-search" id="clear-search" type="button" aria-label="Clear search" hidden>×</button>
-            </div>
-            <button class="search-button" id="search-button" type="submit">
-              Find my first issue <span aria-hidden="true">→</span>
+      <div id="discovery">
+        <section class="hero">
+          <div class="wrap">
+            <h1>Find your first<br /><span>open-source issue.</span></h1>
+            <p>
+              Explore beginner-friendly GitHub issues and get a clear plan for
+              your first pull request.
+            </p>
+          </div>
+        </section>
+        <form id="search-form" class="wrap" role="search">
+          <div class="searchline">
+            <svg aria-hidden="true"><use href="#search" /></svg>
+            <input
+              type="search"
+              id="search-input"
+              aria-label="Search topics or GitHub repositories"
+              maxlength="200"
+              placeholder="Keyword or owner/repo"
+              autocomplete="off"
+            />
+            <button class="primary" id="search-button">
+              Search issues <svg aria-hidden="true"><use href="#arrow" /></svg>
             </button>
           </div>
-          <label><input type="checkbox" id="unassigned-only"> Only issues without an assignee</label>
-          <div class="search-footer">
-            <p class="search-hint" id="search-hint"><span aria-hidden="true">↳</span> Search a topic, language, or a specific repository</p>
-            <div class="quick-searches" aria-label="Popular searches">
-              <span>Popular:</span>
-              <button type="button" class="search-chip" data-query="react">React</button>
-              <button type="button" class="search-chip" data-query="python">Python</button>
-              <button type="button" class="search-chip" data-query="documentation">Docs</button>
-            </div>
+          <div class="filters">
+            <label class="field"
+              ><svg aria-hidden="true"><use href="#code" /></svg>
+              <select aria-label="Programming language" id="language">
+                <option value="">All languages</option>
+                <option>JavaScript</option>
+                <option>Python</option>
+                <option>TypeScript</option>
+                <option>Java</option>
+                <option>Go</option>
+                <option>Rust</option>
+                <option>C</option>
+                <option>C++</option>
+                <option>C#</option>
+                <option>HTML</option>
+                <option>CSS</option>
+                <option>PHP</option>
+                <option>Ruby</option>
+                <option>Kotlin</option>
+                <option>Swift</option>
+                <option>Dart</option>
+                <option>Scala</option>
+                <option>Shell</option>
+                <option>R</option>
+              </select>
+            </label>
+            <label class="field"
+              ><svg aria-hidden="true"><use href="#label" /></svg>
+              <select id="label-filter" aria-label="GitHub label">
+                <option value="good first issue">Good first issue</option>
+                <option value="help wanted">Help wanted</option>
+                <option value="documentation">Documentation</option>
+                <option value="bug">Bug</option>
+                <option value="">All labels</option>
+              </select>
+            </label>
+            <label class="switch"
+              ><input type="checkbox" id="unassigned-only" checked />Unassigned
+              only</label
+            >
+            <button type="reset" class="link reset">Reset filters</button>
           </div>
         </form>
-      </section>
-
-      <section class="results-section" aria-labelledby="results-heading">
-        <div class="results-heading-row">
-          <div>
-            <h2 id="results-heading">Find your first issue</h2>
-          </div>
-          <div class="sort-wrap">
-            <label for="sort-select">Sort by</label>
+      </div>
+      <section
+        id="results"
+        tabindex="-1"
+        class="wrap"
+        aria-labelledby="heading"
+      >
+        <div class="toolbar">
+          <h2 id="heading">Explore issues</h2>
+          <button id="share" class="link">
+            <svg aria-hidden="true"><use href="#link" /></svg>Copy search link
+          </button>
+          <label class="sort"
+            >Sort by
             <select id="sort-select">
               <option value="score">Best match</option>
               <option value="updated">Recently updated</option>
               <option value="comments">Fewest comments</option>
-            </select>
-          </div>
+            </select></label
+          >
         </div>
-
-        <div class="results-meta" id="results-meta" aria-live="polite">
-          <span class="results-dot" aria-hidden="true"></span>
-          <span id="results-count">Search a topic or repository to explore open issues</span>
-        </div>
-        <div class="status-message" id="status-message" role="status" hidden></div>
-        <div class="issue-list" id="issue-list" aria-live="polite"></div>
-
-        <div class="welcome-notes" id="welcome-grid">
-          <article class="welcome-note">
-            <h3>Look beyond labels</h3>
-            <p>Issue descriptions and repo activity count too. A “good first issue” tag is just one clue.</p>
-          </article>
-          <article class="welcome-note">
-            <h3>Make a plan</h3>
-            <p>Every result includes practical pointers to help you go from browsing to contributing.</p>
-          </article>
-          <article class="welcome-note">
-            <h3>Built for first-timers</h3>
-            <p>Explore public GitHub issues by topic, programming language, or a repository you love.</p>
-          </article>
-        </div>
+        <p id="results-count" role="status"></p>
+        <div id="message" role="alert" hidden></div>
+        <noscript
+          >Enable JavaScript to search issues or
+          <a
+            href="https://github.com/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22+no%3Aassignee"
+            >search directly on GitHub</a
+          >.</noscript
+        >
+        <div id="issue-list"></div>
+        <button id="more" class="secondary" hidden>Load more issues</button>
       </section>
     </main>
-
-    <footer class="footer">
-      <a class="brand footer-brand" href="#" aria-label="OpenStart home">
-        <span class="brand-mark" aria-hidden="true">fp</span>
-        <span>openstart<span class="brand-period">.</span></span>
-      </a>
-      <p>Made for the moment before your first pull request.</p>
-      <a href="https://docs.github.com/en/rest/search/search#search-issues-and-pull-requests" target="_blank" rel="noreferrer">
-        About the data <span aria-hidden="true">↗</span>
-      </a>
+    <footer class="wrap">
+      <span
+        >Built by
+        <a href="https://github.com/ahmadkhan-csbs">Ahmad Khan</a></span
+      ><a
+        href="https://docs.github.com/en/rest/search/search#search-issues-and-pull-requests"
+        >Data from GitHub ↗</a
+      >
     </footer>
+    <dialog id="info" aria-labelledby="dialog-title">
+      <button id="close" aria-label="Close dialog" autofocus>×</button>
+      <div id="panel"></div>
+    </dialog>
+    <div id="notice" role="status"></div>
   </body>
 </html>
