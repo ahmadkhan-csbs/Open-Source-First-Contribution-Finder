@@ -2,9 +2,9 @@
 
 Find an open GitHub issue you can start working on today. Filter by programming language, save a shortlist and check whether someone has taken the issue before you start coding.
 
-**[Explore live issues](https://openstart-pink.vercel.app/)** · [Python](https://openstart-pink.vercel.app/?lang=Python) · [JavaScript](https://openstart-pink.vercel.app/?lang=JavaScript) · [Rust](https://openstart-pink.vercel.app/?lang=Rust) · [Documentation](https://openstart-pink.vercel.app/?label=documentation&sort=comments)
+**[Explore live issues](https://ahmadkhan-csbs.github.io/Open-Source-First-Contribution-Finder/)** · [Python](https://ahmadkhan-csbs.github.io/Open-Source-First-Contribution-Finder/?lang=Python) · [JavaScript](https://ahmadkhan-csbs.github.io/Open-Source-First-Contribution-Finder/?lang=JavaScript) · [Rust](https://ahmadkhan-csbs.github.io/Open-Source-First-Contribution-Finder/?lang=Rust) · [Documentation](https://ahmadkhan-csbs.github.io/Open-Source-First-Contribution-Finder/?label=documentation&sort=comments)
 
-[![OpenStart showing filters and live GitHub issue cards with fit scores and bookmarks](docs/preview.jpg)](https://openstart-pink.vercel.app/)
+[![OpenStart showing filters and live GitHub issue cards with fit scores and bookmarks](docs/preview.jpg)](https://ahmadkhan-csbs.github.io/Open-Source-First-Contribution-Finder/)
 
 ## From search to your first pull request
 
@@ -49,10 +49,12 @@ Set `CHROMIUM_PATH` to use an existing Chromium executable.
 
 ## Contribute
 
+[Read the first pull request guide](CONTRIBUTING.md) for fork setup, a code map and verification steps.
+
 [Report a bug or suggest a feature](https://github.com/ahmadkhan-csbs/Open-Source-First-Contribution-Finder/issues/new/choose). For search problems, include an example public search, the expected result and what you saw. For UI changes, check a phone-sized screen and keyboard navigation. Please include the checks you ran with your pull request.
 
 ## Deployment and credits
 
-The main demo runs on Vercel. The [GitHub Pages mirror](https://ahmadkhan-csbs.github.io/Open-Source-First-Contribution-Finder/) is published by the [Pages workflow](.github/workflows/deploy-pages.yml) on pushes to `potfolio-webside`.
+The [live GitHub Pages site](https://ahmadkhan-csbs.github.io/Open-Source-First-Contribution-Finder/) is published by the [Pages workflow](.github/workflows/deploy-pages.yml) on pushes to `potfolio-webside`.
 
 DM Sans is bundled locally under the [SIL Open Font License](assets/DM-Sans-LICENSE.txt).

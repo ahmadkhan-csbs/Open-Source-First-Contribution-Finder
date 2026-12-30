@@ -1,0 +1,17 @@
+name: Suggest an improvement
+description: Describe a difficulty finding or starting an open-source issue.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Where did you get stuck?
+      description: Describe what you were trying to do and how you handle it today.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would help?
+      description: A concrete example or sketch is welcome. Leave out personal information.
+    validations:
+      required: true

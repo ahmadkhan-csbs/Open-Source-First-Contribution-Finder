@@ -1,0 +1,36 @@
+name: Report a bug
+description: Show what went wrong in search, bookmarks or the issue guide.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please leave out tokens, private repositories and personal details.
+        If GitHub reports a rate limit, retry after the reset time before filing a search bug.
+  - type: input
+    id: search
+    attributes:
+      label: Public search link
+      description: Use Copy search link on the results page if your search is safe to share.
+      placeholder: https://ahmadkhan-csbs.github.io/Open-Source-First-Contribution-Finder/?lang=Python
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Select Python and open the first issue.
+        2. Save it and refresh the page.
+        3. Open Saved.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What did you expect, and what happened?
+      description: Include the exact error message or a redacted screenshot if relevant.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Browser and device
+      placeholder: Firefox on Linux, Safari on iPhone, or similar
