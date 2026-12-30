@@ -34,6 +34,8 @@ const resultsCount = document.querySelector("#results-count");
 const statusMessage = document.querySelector("#status-message");
 const welcomeGrid = document.querySelector("#welcome-grid");
 
+const initialCount = resultsCount.textContent;
+const initialButton = searchButton.innerHTML;
 let currentIssues = [];
 let searchSequence = 0;
 
@@ -44,13 +46,26 @@ form.addEventListener("submit", (event) => {
 
 searchInput.addEventListener("input", () => {
   clearSearch.hidden = searchInput.value.length === 0;
+  if (clearSearch.hidden) resetSearch();
 });
 
 clearSearch.addEventListener("click", () => {
   searchInput.value = "";
-  clearSearch.hidden = true;
+  resetSearch();
   searchInput.focus();
 });
+
+function resetSearch() {
+  ++searchSequence;
+  currentIssues = [];
+  issueList.replaceChildren();
+  statusMessage.hidden = true;
+  welcomeGrid.hidden = false;
+  clearSearch.hidden = true;
+  resultsCount.textContent = initialCount;
+  searchButton.disabled = false;
+  searchButton.innerHTML = initialButton;
+}
 
 document.querySelectorAll(".search-chip").forEach((chip) => {
   chip.addEventListener("click", () => {
