@@ -229,3 +229,20 @@ class BrowserTests(unittest.TestCase):
         p.get_by_role("link", name="TypeScript", exact=True).click()
         expect(p.locator("article")).to_have_count(3)
         self.assertIn("language:TypeScript", self.queries[-1]["q"][0])
+
+    def test_saved_preserves_pages_and_does_not_submit_drafts(self):
+        self.items = [issue(i) for i in range(1, 62)]
+        p = self.open("?lang=Python")
+        p.click("#more")
+        expect(p.locator("article")).to_have_count(60)
+        p.fill("#search-input", "unsent")
+        p.click("#saved")
+        p.select_option("#sort-select", "comments")
+        p.click("#explore")
+        expect(p.locator("article")).to_have_count(60)
+        expect(p.locator("#sort-select")).to_have_value("score")
+        expect(p.locator("#search-input")).to_have_value("unsent")
+        p.click("#more")
+        expect(p.locator("article")).to_have_count(61)
+        self.assertEqual(len(self.queries), 3)
+        self.assertEqual(self.queries[0]["q"], self.queries[-1]["q"])

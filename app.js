@@ -669,7 +669,16 @@ function details(item, root) {
   );
   checkAvailability(issue, status);
 }
+let exploration;
 function setMode(savedOnly) {
+  if (savedOnly === savedMode) return;
+  if (savedOnly) {
+    exploration = {
+      sort: sort.value,
+      hasMore: !$("more").hidden,
+      notice: !$("message").hidden,
+    };
+  }
   savedMode = savedOnly;
   $("saved").removeAttribute("aria-current");
   $("explore").removeAttribute("aria-current");
@@ -683,7 +692,18 @@ function setMode(savedOnly) {
     $("more").hidden = true;
     list.removeAttribute("aria-busy");
     render();
-  } else load();
+  } else {
+    sort.value = exploration.sort;
+    if (!page) {
+      load();
+      return;
+    }
+    $("message").hidden = !exploration.notice;
+    $("more").hidden = !exploration.hasMore;
+    $("more").disabled = false;
+    $("more").textContent = "Load more issues";
+    render();
+  }
 }
 $("guide").onclick = () =>
   dialog(
