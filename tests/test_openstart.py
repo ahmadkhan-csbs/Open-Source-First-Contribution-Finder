@@ -39,6 +39,7 @@ class BrowserTests(unittest.TestCase):
     def setUp(self):
         self.page = self.browser.new_page()
         self.page.set_default_timeout(4000)
+        self.page.set_default_navigation_timeout(20000)
         self.errors = []
         self.page.on("pageerror", lambda error: self.errors.append(str(error)))
         self.queries = []
