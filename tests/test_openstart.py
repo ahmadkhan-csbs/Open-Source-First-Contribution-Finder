@@ -99,7 +99,8 @@ class BrowserTests(unittest.TestCase):
         self.assertIn('repo:demo/tool language:Python label:"help wanted"', self.queries[-1]["q"][0])
         p.context.grant_permissions(["clipboard-read", "clipboard-write"])
         p.click("#share")
-        expect(p.locator("#notice")).to_have_text("Search link copied")
+        p.get_by_role("button", name="Copy link").click()
+        expect(p.locator(".share-status")).to_have_text("Search link copied")
         self.assertEqual(p.evaluate("navigator.clipboard.readText()"), p.url)
         self.assertEqual(parse_qs(urlsplit(p.url).query), {
             "q": ["demo/tool"], "lang": ["Python"], "label": ["help wanted"]
@@ -186,3 +187,45 @@ class BrowserTests(unittest.TestCase):
         for width in (320, 390, 768, 1024, 1440):
             p.set_viewport_size({"width": width, "height": 840})
             self.assertLessEqual(p.evaluate("document.documentElement.scrollWidth"), width)
+
+    def test_badge_keeps_submitted_filters_and_excludes_drafts(self):
+        p = self.open("?lang=C%2B%2B&q=demo%2Fkit#results")
+        p.context.grant_permissions(["clipboard-read", "clipboard-write"])
+        p.locator(".save").first.click()
+        p.fill("#search-input", "private draft")
+        p.click("#share")
+        p.get_by_role("button", name="Copy Markdown").click()
+        expect(p.locator(".share-status")).to_have_text("Badge Markdown copied")
+        self.assertEqual(p.evaluate("navigator.clipboard.readText()"), (
+            "[![Explore issues on OpenStart](https://ahmadkhan-csbs.github.io/"
+            "Open-Source-First-Contribution-Finder/assets/badge.svg)]"
+            "(https://openstart.test/?q=demo%2Fkit&lang=C%2B%2B)"
+        ))
+        p.keyboard.press("Escape")
+        expect(p.locator("#share")).to_be_focused()
+
+    def test_share_on_a_phone_and_manual_copy_fallback(self):
+        self.page.set_viewport_size({"width": 320, "height": 650})
+        self.page.add_init_script("""
+          navigator.share = async data => { window.shared = data.url; };
+          Object.defineProperty(navigator, 'clipboard', { value: undefined });
+        """)
+        p = self.open("?lang=Python")
+        p.click("#share")
+        p.get_by_role("button", name="Share via apps").click()
+        self.assertEqual(p.evaluate("window.shared"), p.url)
+        p.get_by_role("button", name="Copy link").click()
+        expect(p.locator(".share-status")).to_contain_text("Selected")
+        expect(p.get_by_label("Search link")).to_be_focused()
+        self.assertTrue(p.locator("dialog").evaluate("d => d.scrollWidth <= d.clientWidth"))
+
+    def test_guide_opens_a_live_search(self):
+        p = self.open()
+        p.locator(".first-guide a").click()
+        expect(p.locator("h1")).to_contain_text("pull request")
+        for width in (320, 768, 1440):
+            p.set_viewport_size({"width": width, "height": 800})
+            self.assertLessEqual(p.evaluate("document.documentElement.scrollWidth"), width)
+        p.get_by_role("link", name="TypeScript", exact=True).click()
+        expect(p.locator("article")).to_have_count(3)
+        self.assertIn("language:TypeScript", self.queries[-1]["q"][0])
