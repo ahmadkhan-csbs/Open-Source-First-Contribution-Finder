@@ -162,7 +162,10 @@ async function searchIssues(rawQuery) {
 }
 
 function buildGithubQueries(query) {
-  const safeTerm = query.replace(/^https?:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/?$/i, "$1").replace(/\s+/g, " ");
+  let safeTerm = query.trim().replace(/\s+/g, " ");
+  const link = safeTerm.match(/^https?:\/\/(?:www\.)?github\.com\/([\w.-]+\/[\w.-]+)(?:\/issues(?:\/\d+)?)?\/?(?:[?#].*)?$/i);
+  if (link) safeTerm = link[1].replace(/\.git$/i, "");
+  else if (/^[\w.-]+\/[\w.-]+\/$/.test(safeTerm)) safeTerm = safeTerm.slice(0, -1);
   const isRepository = /^[\w.-]+\/[\w.-]+$/.test(safeTerm);
   const keywordQuery = isRepository
     ? `repo:${safeTerm} is:issue is:open`
