@@ -1,32 +1,58 @@
 # OpenStart
 
-Find beginner-friendly GitHub issues by topic or repository. Paste a repository URL, enter `owner/repository` or try `documentation`. Open **Start here** on a result for a suggested first step.
+Find an open GitHub issue you can start working on today. Filter by programming language, save a shortlist and check whether someone has taken the issue before you start coding.
 
-[Open the demo](https://openstart-pink.vercel.app/)
+**[Explore live issues](https://openstart-pink.vercel.app/)** · [Python](https://openstart-pink.vercel.app/?lang=Python) · [JavaScript](https://openstart-pink.vercel.app/?lang=JavaScript) · [Rust](https://openstart-pink.vercel.app/?lang=Rust) · [Documentation](https://openstart-pink.vercel.app/?label=documentation&sort=comments)
 
-[![OpenStart search page with topic shortcuts](docs/preview.jpg)](https://openstart-pink.vercel.app/)
+[![OpenStart showing filters and live GitHub issue cards with fit scores and bookmarks](docs/preview.jpg)](https://openstart-pink.vercel.app/)
+
+## From search to your first pull request
+
+1. **Pick a language** or paste a GitHub repository link. OpenStart starts with unassigned issues labelled `good first issue` in public, unarchived repositories.
+2. **Narrow the results** with a keyword like `accessibility`. Try **Help wanted** or **All labels** if your project has few beginner issues.
+3. **Bookmark a few candidates** or use **Copy search link** to share the same filters with a friend.
+4. **Choose Start here** to check the current issue status, see what affected its score and find files mentioned in the description.
+5. **Read the comments, related pull requests and contribution rules** before starting. Someone may already be working on an unassigned issue. Check how the project handles claims, then send a focused change with test results.
+
+## How results are ranked
+
+**Best match** scores the loaded issues, then shows the strongest result from each repository before repeating a project. **Recently updated** and **Fewest comments** use GitHub's sorting instead.
+
+The [scoring function](app.js) starts at 38 points. A beginner label adds 30. A descriptive body, actionable title and recent repository activity can raise the score. Large rewrites and broad migrations lower it. The score estimates approachability from public clues. It cannot predict whether a maintainer will accept a pull request.
+
+## Data and limits
+
+- No account, API token or build step is required. Your browser contacts GitHub directly for [public issue search](https://docs.github.com/en/rest/search/search#search-issues-and-pull-requests), avatars and issue details.
+- Searches are cached in memory for two minutes. GitHub returns at most 1,000 results per search. If you hit a [rate limit](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api), try your saved issues or retry later.
+- The app checks repository activity for up to six leading candidates. Results still work if this extra data is unavailable.
+- Bookmarks are snapshots in this browser's local storage. Clearing site data removes them. Shared links include your search terms and filters. Only enter public information.
 
 ## Run locally
 
-From the repository root, start a static server.
+From the repository root, start a static server and visit <http://127.0.0.1:8080/>.
 
 ```sh
-python -m http.server 8000 --bind 127.0.0.1
+python -m http.server 8080 --bind 127.0.0.1
 ```
 
-Open <http://127.0.0.1:8000/>. No build step is required.
+### Browser tests
 
-## How ranking works
+The optional tests use Python and Playwright with simulated GitHub responses. Once the dependencies are installed the tests can run offline.
 
-Each issue starts at 38 points. The ranking considers labels, description quality, title, scope and recent repository activity. A maintainer’s `good first issue` label adds 30 points. Large rewrites and broad migrations lower the score.
+```sh
+python -m pip install playwright
+python -m playwright install chromium
+python -m unittest discover -s tests -v
+```
 
-Scores of 80 or more are marked “Good first step”; 55–79 are “Worth a look”; lower scores are shown as “Explore.” The score is a guide, not a guarantee. Always read the issue, repository contribution guide, and recent discussion before starting work.
+Set `CHROMIUM_PATH` to use an existing Chromium executable.
 
-## GitHub API
+## Contribute
 
-OpenStart uses GitHub's public REST API without authentication. GitHub applies unauthenticated rate limits, so searches may be temporarily unavailable if the limit is reached.
+[Report a bug or suggest a feature](https://github.com/ahmadkhan-csbs/Open-Source-First-Contribution-Finder/issues/new/choose). For search problems, include an example public search, the expected result and what you saw. For UI changes, check a phone-sized screen and keyboard navigation. Please include the checks you ran with your pull request.
 
+## Deployment and credits
 
-## Deployment
+The main demo runs on Vercel. The [GitHub Pages mirror](https://ahmadkhan-csbs.github.io/Open-Source-First-Contribution-Finder/) is published by the [Pages workflow](.github/workflows/deploy-pages.yml) on pushes to `potfolio-webside`.
 
-The linked demo runs on Vercel. For GitHub Pages, select **GitHub Actions** in the repository’s Pages settings. The [deployment workflow](.github/workflows/deploy-pages.yml) runs on pushes to `potfolio-webside`.
+DM Sans is bundled locally under the [SIL Open Font License](assets/DM-Sans-LICENSE.txt).

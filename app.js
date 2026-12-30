@@ -23,230 +23,6 @@ const COMPLEXITY_SIGNALS = [
   "breaking change",
   "performance overhaul",
 ];
-
-const form = document.querySelector("#search-form");
-const searchInput = document.querySelector("#search-input");
-const clearSearch = document.querySelector("#clear-search");
-const unassignedOnly = document.querySelector("#unassigned-only");
-const searchButton = document.querySelector("#search-button");
-const sortSelect = document.querySelector("#sort-select");
-const issueList = document.querySelector("#issue-list");
-const resultsCount = document.querySelector("#results-count");
-const statusMessage = document.querySelector("#status-message");
-const welcomeGrid = document.querySelector("#welcome-grid");
-
-const initialCount = resultsCount.textContent;
-const initialButton = searchButton.innerHTML;
-let currentIssues = [];
-let searchSequence = 0;
-
-form.addEventListener("submit", (event) => {
-  event.preventDefault();
-  searchIssues(searchInput.value);
-});
-
-searchInput.addEventListener("input", () => {
-  clearSearch.hidden = searchInput.value.length === 0;
-  if (clearSearch.hidden) resetSearch();
-});
-
-clearSearch.addEventListener("click", () => {
-  searchInput.value = "";
-  resetSearch();
-  searchInput.focus();
-});
-
-function resetSearch() {
-  ++searchSequence;
-  currentIssues = [];
-  issueList.replaceChildren();
-  statusMessage.hidden = true;
-  welcomeGrid.hidden = false;
-  clearSearch.hidden = true;
-  resultsCount.textContent = initialCount;
-  searchButton.disabled = false;
-  searchButton.innerHTML = initialButton;
-}
-
-document.querySelectorAll(".search-chip").forEach((chip) => {
-  chip.addEventListener("click", () => {
-    searchInput.value = chip.dataset.query;
-    clearSearch.hidden = false;
-    searchIssues(chip.dataset.query);
-  });
-});
-
-unassignedOnly.addEventListener("change", () => {
-  if (searchInput.value.trim()) searchIssues(searchInput.value);
-});
-
-sortSelect.addEventListener("change", () => {
-  renderIssues();
-});
-
-issueList.addEventListener("click", (event) => {
-  const button = event.target.closest("[data-action='details']");
-  if (!button) return;
-
-  const details = document.querySelector(`#${button.getAttribute("aria-controls")}`);
-  const isExpanded = button.getAttribute("aria-expanded") === "true";
-  button.setAttribute("aria-expanded", String(!isExpanded));
-  button.textContent = isExpanded ? "Start here ↓" : "Hide steps ↑";
-  details.hidden = isExpanded;
-});
-
-async function searchIssues(rawQuery) {
-  const query = rawQuery.replace(/"/g, "").trim();
-  if (!query) {
-    searchInput.focus();
-    return;
-  }
-
-  const sequence = ++searchSequence;
-  currentIssues = [];
-  searchButton.disabled = true;
-  searchButton.innerHTML = "Finding issues <span aria-hidden=\"true\">…</span>";
-  statusMessage.hidden = true;
-  issueList.replaceChildren();
-  welcomeGrid.hidden = true;
-  resultsCount.textContent = `Searching GitHub for “${query}”…`;
-
-  try {
-    const { keywordQuery, beginnerQuery, isRepository } = buildGithubQueries(query);
-    const searches = await Promise.allSettled([
-      fetchIssueSearch(keywordQuery, isRepository),
-      fetchIssueSearch(beginnerQuery),
-    ]);
-    if (sequence !== searchSequence) return;
-    const available = searches.filter(result => result.status === "fulfilled");
-    if (!available.length) throw searches[0].reason;
-    const partial = available.length === 1;
-    const data = available[0].value;
-    const beginnerData = available[1]?.value ?? {};
-    const issueById = new Map();
-    [...(data.items || []), ...(beginnerData.items || [])].forEach((issue) => {
-      if (!issue.pull_request) issueById.set(issue.id, issue);
-    });
-    const issues = [...issueById.values()];
-    const { activity: repoActivity, checked: checkedRepositories } = await loadRepositoryActivity(issues);
-    if (sequence !== searchSequence) return;
-
-    currentIssues = issues.map((issue) => {
-      const repo = repoName(issue.repository_url);
-      return {
-        issue,
-        repo,
-        activityChecked: checkedRepositories.has(repo),
-        ...scoreIssue(issue, repoActivity.get(repo)),
-      };
-    });
-
-    const shown = Math.min(currentIssues.length, 30);
-    const matchCount = Math.max(currentIssues.length, Number(data.total_count || 0));
-    resultsCount.textContent = `${matchCount.toLocaleString()} open issue${matchCount === 1 ? "" : "s"} found · showing ${shown}`;
-
-    if (partial) {
-      resultsCount.textContent = `Partial results · ${shown} shown`;
-      showMessage("One GitHub search failed. Try again later for the complete list.");
-    } else if (!currentIssues.length) {
-      showMessage(`No open issues found for “${query}”. Try a broader topic, a programming language, or an owner/repository name.`);
-    }
-    renderIssues();
-  } catch (error) {
-    if (sequence !== searchSequence) return;
-    currentIssues = [];
-    resultsCount.textContent = "We couldn’t complete that search";
-    showMessage(error.message);
-    welcomeGrid.hidden = true;
-  } finally {
-    if (sequence === searchSequence) {
-      searchButton.disabled = false;
-      searchButton.innerHTML = "Find my first issue <span aria-hidden=\"true\">→</span>";
-    }
-  }
-}
-
-function buildGithubQueries(query) {
-  let safeTerm = query.trim().replace(/\s+/g, " ");
-  const link = safeTerm.match(/^https?:\/\/(?:www\.)?github\.com\/([\w.-]+\/[\w.-]+)(?:\/issues(?:\/\d+)?)?\/?(?:[?#].*)?$/i);
-  if (link) safeTerm = link[1].replace(/\.git$/i, "");
-  else if (/^[\w.-]+\/[\w.-]+\/$/.test(safeTerm)) safeTerm = safeTerm.slice(0, -1);
-  const isRepository = /^[\w.-]+\/[\w.-]+$/.test(safeTerm);
-  const baseQuery = isRepository
-    ? `repo:${safeTerm} is:issue is:open`
-    : `"${safeTerm}" is:issue is:open`;
-  const keywordQuery = unassignedOnly.checked ? baseQuery + " no:assignee" : baseQuery;
-  const beginnerQuery = `${keywordQuery} label:"good first issue"`;
-  return { keywordQuery, beginnerQuery, isRepository };
-}
-
-async function fetchIssueSearch(query, sortByUpdated = false) {
-  const url = new URL(`${API_ROOT}/search/issues`);
-  url.searchParams.set("q", query);
-  url.searchParams.set("per_page", "30");
-  if (sortByUpdated) {
-    url.searchParams.set("sort", "updated");
-    url.searchParams.set("order", "desc");
-  }
-
-  const response = await fetch(url, {
-    headers: { Accept: "application/vnd.github+json" },
-  });
-  if (!response.ok) {
-    throw new Error(await getApiError(response));
-  }
-  return response.json();
-}
-
-async function getApiError(response) {
-  if (response.status === 403 || response.status === 429) {
-    return "GitHub’s public API rate limit has been reached. Please wait a little while and try again.";
-  }
-
-  let message = `GitHub returned an error (${response.status}). Please try again.`;
-  try {
-    const body = await response.json();
-    if (body.message) message = body.message;
-  } catch {
-    // The status-based message remains useful when GitHub does not return JSON.
-  }
-  return message;
-}
-
-async function loadRepositoryActivity(issues) {
-  const repositories = [...new Set(
-    [...issues]
-      .sort((a, b) => scoreIssue(b, null).score - scoreIssue(a, null).score)
-      .map((issue) => repoName(issue.repository_url)),
-  )].slice(0, 8);
-  const activity = new Map();
-  const checked = new Set(repositories);
-  let nextRepository = 0;
-
-  async function worker() {
-    while (nextRepository < repositories.length) {
-      const repository = repositories[nextRepository++];
-      try {
-        const response = await fetch(`${API_ROOT}/repos/${repository}`, {
-          headers: { Accept: "application/vnd.github+json" },
-        });
-        if (!response.ok) continue;
-        const data = await response.json();
-        activity.set(repository, {
-          updatedAt: data.updated_at,
-          language: data.language,
-          stars: data.stargazers_count,
-        });
-      } catch {
-        // Repository metadata is optional; issue ranking still works without it.
-      }
-    }
-  }
-
-  await Promise.all(Array.from({ length: Math.min(4, repositories.length) }, worker));
-  return { activity, checked };
-}
-
 function scoreIssue(issue, repository) {
   const labels = issue.labels.map((label) => label.name.toLowerCase());
   const body = (issue.body || "").toLowerCase();
@@ -272,7 +48,9 @@ function scoreIssue(issue, repository) {
     reasons.push("Long description may take extra time to unpack");
   }
 
-  const positiveSignal = POSITIVE_SIGNALS.find((signal) => text.includes(signal));
+  const positiveSignal = POSITIVE_SIGNALS.find((signal) =>
+    text.includes(signal),
+  );
   if (positiveSignal) {
     score += 10;
     reasons.push(`Description includes a useful ${positiveSignal} signal`);
@@ -283,20 +61,30 @@ function scoreIssue(issue, repository) {
     reasons.push("Title suggests a specific, actionable task");
   }
 
-  const complexitySignal = COMPLEXITY_SIGNALS.find((signal) => text.includes(signal));
+  const complexitySignal = COMPLEXITY_SIGNALS.find((signal) =>
+    text.includes(signal),
+  );
   if (complexitySignal) {
     score -= 18;
     reasons.push(`“${complexitySignal}” may indicate a broader task`);
   }
 
-  const largeScopeLabel = labels.find((label) => /^(?:size:)?(?:l|xl|xxl|large|very large)$/.test(label));
-  if (largeScopeLabel || /\b(?:series of prs|multiple components|comprehensive overhaul|end-to-end rewrite)\b/.test(text)) {
+  const largeScopeLabel = labels.find((label) =>
+    /^(?:size:)?(?:l|xl|xxl|large|very large)$/.test(label),
+  );
+  if (
+    largeScopeLabel ||
+    /\b(?:series of prs|multiple components|comprehensive overhaul|end-to-end rewrite)\b/.test(
+      text,
+    )
+  ) {
     score -= 18;
     reasons.push("Task may cover too much scope for a first contribution");
   }
 
   if (repository?.updatedAt) {
-    const daysSinceUpdate = (Date.now() - Date.parse(repository.updatedAt)) / 86_400_000;
+    const daysSinceUpdate =
+      (Date.now() - Date.parse(repository.updatedAt)) / 86_400_000;
     if (daysSinceUpdate < 30) {
       score += 7;
       reasons.push("Repository has recent activity");
@@ -319,145 +107,16 @@ function repoName(repositoryUrl) {
   return repositoryUrl.replace(`${API_ROOT}/repos/`, "");
 }
 
-function renderIssues() {
-  const sort = sortSelect.value;
-  const issues = [...currentIssues];
-  if (sort === "updated") {
-    issues.sort((a, b) => Date.parse(b.issue.updated_at) - Date.parse(a.issue.updated_at));
-  } else if (sort === "comments") {
-    issues.sort((a, b) => a.issue.comments - b.issue.comments);
-  } else {
-    issues.sort((a, b) => b.score - a.score);
-  }
-
-  issueList.replaceChildren(...issues.slice(0, 30).map(renderIssue));
-}
-
-function renderIssue(result) {
-  const { issue, repo, score, reasons, language, stars } = result;
-  const card = document.createElement("article");
-  card.className = "issue-card";
-
-  const top = document.createElement("div");
-  top.className = "issue-topline";
-  const repoLink = document.createElement("a");
-  repoLink.className = "repo-link";
-  repoLink.href = `https://github.com/${repo}`;
-  repoLink.target = "_blank";
-  repoLink.rel = "noreferrer";
-  repoLink.innerHTML = `<span class="repo-mark" aria-hidden="true">◈</span> ${escapeHtml(repo)}`;
-  const scoreBadge = document.createElement("span");
-  scoreBadge.className = `score ${score < 50 ? "explore" : score < 55 ? "moderate" : ""}`;
-  scoreBadge.textContent = `${score} / 100 · ${score >= 80 ? "Good first step" : score >= 55 ? "Worth a look" : "Explore"}`;
-  top.append(repoLink, scoreBadge);
-
-  const title = document.createElement("a");
-  title.className = "issue-title";
-  title.href = issue.html_url;
-  title.target = "_blank";
-  title.rel = "noreferrer";
-  title.textContent = issue.title;
-  const number = document.createElement("span");
-  number.className = "issue-number";
-  number.textContent = ` · #${issue.number}`;
-
-  const description = document.createElement("p");
-  description.className = "issue-description";
-  description.textContent = summarize(issue.body || "No description has been added yet.");
-
-  const tags = document.createElement("div");
-  tags.className = "issue-tags";
-  if (issue.assignee || issue.assignees?.length) tags.append(createTag("Assigned"));
-  if (language) tags.append(createTag(language));
-  issue.labels.slice(0, 4).forEach((label) => {
-    const tag = createTag(label.name);
-    if (BEGINNER_LABELS.includes(label.name.toLowerCase())) tag.classList.add("beginner-tag");
-    tags.append(tag);
-  });
-
-  const footer = document.createElement("div");
-  footer.className = "issue-footer";
-  const stats = document.createElement("div");
-  stats.className = "issue-stats";
-  stats.append(
-    createStat("◷", `Updated ${formatAge(issue.updated_at)}`),
-    createStat("◌", `${issue.comments} comments`),
-  );
-  if (typeof stars === "number") stats.append(createStat("★", stars.toLocaleString()));
-
-  const actions = document.createElement("div");
-  actions.className = "issue-actions";
-  const detailsId = `issue-details-${issue.id}`;
-  const detailsButton = document.createElement("button");
-  detailsButton.className = "details-button";
-  detailsButton.type = "button";
-  detailsButton.dataset.action = "details";
-  detailsButton.setAttribute("aria-expanded", "false");
-  detailsButton.setAttribute("aria-controls", detailsId);
-  detailsButton.textContent = "Start here ↓";
-  const openIssue = document.createElement("a");
-  openIssue.className = "issue-action";
-  openIssue.href = issue.html_url;
-  openIssue.target = "_blank";
-  openIssue.rel = "noreferrer";
-  openIssue.textContent = "View issue ↗";
-  actions.append(detailsButton, openIssue);
-  footer.append(stats, actions);
-
-  const details = document.createElement("div");
-  details.className = "issue-details";
-  details.id = detailsId;
-  details.hidden = true;
-  const detailsTitle = document.createElement("h3");
-  detailsTitle.textContent = "Your first steps";
-  const steps = document.createElement("ul");
-  const paths = findFilePaths(issue.body || "");
-  const stepTexts = [
-    `Read the issue and its latest comments to confirm the expected outcome.`,
-    paths.length
-      ? `Start by looking at ${paths.join(", ")} in the repository.`
-      : `Browse the repository for files related to “${issue.title}”.`,
-    `Look for a CONTRIBUTING.md file, a README contribution section, or a setup guide. Then comment with your plan before opening a pull request.`,
-  ];
-  reasons.forEach((reason) => stepTexts.push(`Why it may suit a first contribution: ${reason}.`));
-  stepTexts.forEach((text) => {
-    const step = document.createElement("li");
-    step.textContent = text;
-    steps.append(step);
-  });
-  details.append(detailsTitle, steps);
-  if (!result.language && stars === undefined) {
-    const activity = document.createElement("p");
-    activity.className = "repo-activity";
-    activity.textContent = result.activityChecked
-      ? "Repository activity could not be loaded; this score uses issue signals only."
-      : "Repository activity was not checked for every result; this score uses issue signals only.";
-    details.append(activity);
-  }
-
-  card.append(top, title, number, description, tags, footer, details);
-  return card;
-}
-
-function createTag(text) {
-  const tag = document.createElement("span");
-  tag.className = "issue-tag";
-  tag.textContent = text;
-  return tag;
-}
-
-function createStat(icon, text) {
-  const stat = document.createElement("span");
-  const iconNode = document.createElement("span");
-  iconNode.setAttribute("aria-hidden", "true");
-  iconNode.textContent = icon;
-  stat.append(iconNode, document.createTextNode(text));
-  return stat;
-}
-
 function findFilePaths(body) {
-  return [...new Set((body.match(/(?:^|[\s`(\[])(?:[\w.-]+\/)*[\w.-]+\.(?:js|jsx|ts|tsx|py|go|rs|md|css|html|json)\b/g) || [])
-    .map((path) => path.replace(/^[\s`(\[]+/, '')))].slice(0, 2);
+  return [
+    ...new Set(
+      (
+        body.match(
+          /(?:^|[\s`(\[])(?:[\w.-]+\/)*[\w.-]+\.(?:js|jsx|ts|tsx|py|go|rs|md|css|html|json)\b/g,
+        ) || []
+      ).map((path) => path.replace(/^[\s`(\[]+/, "")),
+    ),
+  ].slice(0, 2);
 }
 
 function summarize(text) {
@@ -473,7 +132,10 @@ function summarize(text) {
 }
 
 function formatAge(dateString) {
-  const days = Math.max(0, Math.floor((Date.now() - Date.parse(dateString)) / 86_400_000));
+  const days = Math.max(
+    0,
+    Math.floor((Date.now() - Date.parse(dateString)) / 86_400_000),
+  );
   if (days < 1) return "today";
   if (days === 1) return "1 day";
   if (days < 30) return `${days} days`;
@@ -481,17 +143,623 @@ function formatAge(dateString) {
   return months === 1 ? "1 month" : `${months} months`;
 }
 
-function escapeHtml(value) {
-  return value.replace(/[&<>"']/g, (character) => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;",
-  })[character]);
+const $ = (id) => document.getElementById(id);
+const query = $("search-input"),
+  language = $("language"),
+  label = $("label-filter");
+const free = $("unassigned-only"),
+  sort = $("sort-select"),
+  list = $("issue-list");
+const savedKey = "openstart.saved.v1";
+const pageSize = 30;
+const cache = new Map();
+const metadata = new Map();
+let rows = [],
+  page = 0,
+  total = 0,
+  savedMode = false,
+  request,
+  timer;
+let saved = readSaved();
+let activeQuery = "";
+
+function el(tag, className, value) {
+  const item = document.createElement(tag);
+  if (className) item.className = className;
+  if (value !== undefined) item.textContent = value;
+  return item;
+}
+function icon(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const use = document.createElementNS(svg.namespaceURI, "use");
+  use.setAttribute("href", "#" + name);
+  svg.setAttribute("aria-hidden", "true");
+  svg.append(use);
+  return svg;
+}
+function link(url, title, style) {
+  const a = el("a", style, title);
+  a.href = url;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  return a;
+}
+function button(text, style, action) {
+  const b = el("button", style, text);
+  b.type = "button";
+  b.addEventListener("click", action);
+  return b;
+}
+function notify(text) {
+  clearTimeout(timer);
+  $("notice").textContent = text;
+  timer = setTimeout(() => ($("notice").textContent = ""), 3200);
+}
+function valid(item) {
+  return (
+    typeof item?.title === "string" &&
+    typeof item.repository_url === "string" &&
+    /^https:\/\/api\.github\.com\/repos\/[\w.-]+\/[\w.-]+$/.test(
+      item.repository_url,
+    ) &&
+    Number.isSafeInteger(item.number) &&
+    Number.isSafeInteger(item.id) &&
+    Array.isArray(item.labels) &&
+    item.labels.every((l) => typeof l?.name === "string") &&
+    (item.body == null || typeof item.body === "string")
+  );
+}
+function readSaved() {
+  try {
+    const items = JSON.parse(localStorage.getItem(savedKey) || "[]");
+    return new Map(items.filter(valid).map((issue) => [issue.id, issue]));
+  } catch {
+    return new Map();
+  }
+}
+function updateSave(b, issue) {
+  const active = saved.has(issue.id);
+  const action = active ? "Remove from saved" : "Save issue";
+  b.setAttribute("aria-label", action + " — " + issue.title);
+  b.title = action;
+  b.setAttribute("aria-pressed", String(active));
+  $("saved-count").textContent = saved.size;
+}
+function toggleSaved(b, issue) {
+  const removing = saved.has(issue.id);
+  const next = new Map(saved);
+  if (removing) next.delete(issue.id);
+  else next.set(issue.id, issue);
+  try {
+    localStorage.setItem(savedKey, JSON.stringify([...next.values()]));
+  } catch {
+    notify("Storage unavailable. Check browser permissions or free up space.");
+    return;
+  }
+  saved = next;
+  updateSave(b, issue);
+  notify(removing ? "Removed from saved issues" : "Saved in this browser");
+  if (savedMode) {
+    const i = [...list.querySelectorAll(".save")].indexOf(b);
+    render();
+    const buttons = list.querySelectorAll(".save");
+    (buttons[i] || buttons[i - 1] || $("explore")).focus();
+  }
 }
 
-function showMessage(message) {
-  statusMessage.textContent = message;
-  statusMessage.hidden = false;
+function buildQuery() {
+  let term = query.value.replace(/"/g, "").trim().replace(/\s+/g, " ");
+  const match = term.match(
+    /^https?:\/\/(?:www\.)?github\.com\/([\w.-]+\/[\w.-]+)(?:\/issues(?:\/\d+)?)?\/?(?:[?#].*)?$/i,
+  );
+  if (match) term = match[1].replace(/\.git$/i, "");
+  else if (/^[\w.-]+\/[\w.-]+\/$/.test(term)) term = term.slice(0, -1);
+  query.value = term;
+  const parts = ["is:issue", "is:open", "archived:false"];
+  if (term)
+    parts.push(
+      /^[\w.-]+\/[\w.-]+$/.test(term) ? "repo:" + term : '"' + term + '"',
+    );
+  if (language.value) parts.push("language:" + language.value);
+  if (label.value) parts.push('label:"' + label.value + '"');
+  if (free.checked) parts.push("no:assignee");
+  return parts.join(" ");
 }
+function writeURL() {
+  const url = new URL(location.href);
+  url.search = "";
+  url.hash = "";
+  const params = url.searchParams;
+  if (query.value.trim()) params.set("q", query.value.trim());
+  if (language.value) params.set("lang", language.value);
+  if (label.value !== "good first issue") params.set("label", label.value);
+  if (!free.checked) params.set("assigned", "include");
+  if (sort.value !== "score") params.set("sort", sort.value);
+  history.replaceState(null, "", url);
+}
+function restoreFilters() {
+  const params = new URLSearchParams(location.search);
+  query.value = (params.get("q") || "").slice(0, query.maxLength);
+  for (const [control, key] of [
+    [language, "lang"],
+    [label, "label"],
+    [sort, "sort"],
+  ]) {
+    if ([...control.options].some((o) => o.value === params.get(key)))
+      control.value = params.get(key);
+  }
+  free.checked = params.get("assigned") !== "include";
+}
+async function getPage(number, signal) {
+  const url = new URL(API_ROOT + "/search/issues");
+  url.search = new URLSearchParams({
+    q: activeQuery,
+    per_page: pageSize,
+    page: number,
+    sort: sort.value === "comments" ? "comments" : "updated",
+    order: sort.value === "comments" ? "asc" : "desc",
+  });
+  const cached = cache.get(url.href);
+  if (cached && Date.now() - cached.time < 120000) return cached.data;
+  const response = await fetch(url, {
+    signal,
+    headers: { Accept: "application/vnd.github+json" },
+  });
+  if ([403, 429].includes(response.status)) {
+    const reset = Number(response.headers.get("x-ratelimit-reset")) * 1000;
+    const when =
+      reset > Date.now()
+        ? " after " +
+          new Date(reset).toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          })
+        : " in a minute";
+    throw Error(
+      "GitHub is limiting searches. Try again" +
+        when +
+        " or browse your saved issues.",
+    );
+  }
+  if (response.status === 422)
+    throw Error("Check the repository name or try a shorter public search.");
+  if (!response.ok)
+    throw Error("GitHub returned an error. Please retry in a moment.");
+  const data = await response.json();
+  if (!Array.isArray(data.items) || !Number.isSafeInteger(data.total_count))
+    throw Error("GitHub returned an unexpected response.");
+  if (cache.size > 15) cache.delete(cache.keys().next().value);
+  cache.set(url.href, { data, time: Date.now() });
+  return data;
+}
+function compact(issue) {
+  const { id, number, repository_url, title, comments, updated_at } = issue;
+  return {
+    id,
+    number,
+    repository_url,
+    title,
+    comments,
+    updated_at,
+    body: (issue.body || "").slice(0, 6500),
+    labels: issue.labels.map(({ name }) => ({ name })),
+    assigned: !!(issue.assignee || issue.assignees?.length),
+  };
+}
+async function load(append = false) {
+  request?.abort();
+  const controller = new AbortController();
+  request = controller;
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  const number = append ? page + 1 : 1;
+  if (!append) {
+    activeQuery = buildQuery();
+    writeURL();
+    rows = [];
+    page = 0;
+    total = 0;
+    list.replaceChildren();
+    $("results-count").textContent = "Finding open issues on GitHub…";
+    for (let i = 0; i < 4; i++) list.append(el("div", "skeleton"));
+  }
+  $("message").hidden = true;
+  $("more").disabled = true;
+  $("more").textContent = "Loading…";
+  $("more").hidden = !append;
+  list.setAttribute("aria-busy", "true");
+  try {
+    const data = await getPage(number, controller.signal);
+    if (request !== controller) return;
+    const pool = new Map(rows.map((r) => [r.id, r]));
+    for (const issue of data.items) {
+      if (!issue.pull_request && valid(issue))
+        pool.set(issue.id, compact(issue));
+    }
+    await enrich([...pool.values()], controller.signal);
+    if (request !== controller) return;
+    rows = [...pool.values()];
+    page = number;
+    total = data.total_count;
+    render();
+    $("more").hidden =
+      page * pageSize >= Math.min(total, 1000) || data.items.length < pageSize;
+    if (page * pageSize >= 1000 && total > 1000)
+      message(
+        "GitHub limits each search to 1,000 results. Narrow your filters to explore further.",
+      );
+    else if (data.incomplete_results)
+      message(
+        "GitHub returned partial results. Narrow your search to see more matches.",
+      );
+  } catch (error) {
+    if (request !== controller) return;
+    if (!append) {
+      list.replaceChildren();
+      $("results-count").textContent = "No results loaded";
+    }
+    const text = controller.signal.aborted
+      ? "Search timed out."
+      : error instanceof TypeError
+        ? "Could not reach GitHub. Check your connection."
+        : error.message;
+    message(
+      text,
+      button("Try again", "secondary", () => load(append)),
+    );
+    $("more").hidden = true;
+  } finally {
+    clearTimeout(timeout);
+    if (request === controller) {
+      list.removeAttribute("aria-busy");
+      $("more").disabled = false;
+      $("more").textContent = "Load more issues";
+    }
+  }
+}
+function message(text, action) {
+  $("message").textContent = text;
+  if (action) $("message").append(action);
+  $("message").hidden = false;
+}
+
+function rank(issues) {
+  const ranked = issues.map((issue) => {
+    const repo = repoName(issue.repository_url);
+    return { issue, repo, ...scoreIssue(issue, metadata.get(repo)) };
+  });
+  if (sort.value === "updated")
+    return ranked.sort(
+      (a, b) => Date.parse(b.issue.updated_at) - Date.parse(a.issue.updated_at),
+    );
+  if (sort.value === "comments")
+    return ranked.sort((a, b) => a.issue.comments - b.issue.comments);
+  ranked.sort((a, b) => b.score - a.score);
+  // Show the strongest option from each project before repeating a project.
+  const seen = new Set(),
+    first = [],
+    rest = [];
+  for (const item of ranked) {
+    (seen.has(item.repo) ? rest : first).push(item);
+    seen.add(item.repo);
+  }
+  return first.concat(rest);
+}
+async function enrich(issues, signal) {
+  const repos = rank(issues)
+    .slice(0, 6)
+    .map((item) => item.repo);
+  await Promise.all(
+    [...new Set(repos)]
+      .filter((repo) => !metadata.has(repo))
+      .map(async (repo) => {
+        const controller = new AbortController();
+        const cancel = () => controller.abort();
+        signal.addEventListener("abort", cancel, { once: true });
+        const timeout = setTimeout(cancel, 1600);
+        try {
+          const res = await fetch(API_ROOT + "/repos/" + repo, {
+            signal: controller.signal,
+          });
+          if (!res.ok) return;
+          const data = await res.json();
+          if (!signal.aborted && data)
+            metadata.set(repo, {
+              updatedAt: data.pushed_at,
+              language: data.language,
+              stars: data.stargazers_count,
+            });
+        } catch {
+          /* Optional repository data must not block the issue list. */
+        } finally {
+          clearTimeout(timeout);
+          signal.removeEventListener("abort", cancel);
+        }
+      }),
+  );
+}
+function stat(symbol, text) {
+  const span = el("span");
+  span.append(icon(symbol), document.createTextNode(text));
+  return span;
+}
+function card(item) {
+  const { issue, repo, score, language: lang } = item;
+  const root = "https://github.com/" + repo;
+  const article = el("article");
+  const head = el("div", "row");
+  const repoLink = link(root, "", "repo");
+  const avatar = el("div", "avatar");
+  avatar.append(icon("repo"));
+  const image = el("img");
+  image.loading = "lazy";
+  image.alt = "";
+  image.referrerPolicy = "no-referrer";
+  image.onerror = () => image.remove();
+  image.src = "https://github.com/" + repo.split("/")[0] + ".png?size=56";
+  avatar.append(image);
+  repoLink.append(avatar, el("span", "", repo + " #" + issue.number));
+  const save = button("", "save", () => toggleSaved(save, issue));
+  save.append(icon("bookmark"));
+  updateSave(save, issue);
+  head.append(repoLink, save);
+  const title = el("h3");
+  title.append(link(root + "/issues/" + issue.number, issue.title));
+  const tags = el("div", "tags");
+  if (issue.assigned) tags.append(el("span", "tag bug", "Assigned"));
+  const names = issue.labels.map((l) => l.name);
+  names.sort(
+    (a, b) =>
+      Number(BEGINNER_LABELS.includes(b.toLowerCase())) -
+      Number(BEGINNER_LABELS.includes(a.toLowerCase())),
+  );
+  for (const name of names.slice(0, 3)) {
+    const key = name.toLowerCase();
+    const style = BEGINNER_LABELS.includes(key)
+      ? "first"
+      : key === "help wanted"
+        ? "help"
+        : key === "bug"
+          ? "bug"
+          : key.includes("doc")
+            ? "docs"
+            : "";
+    tags.append(el("span", "tag " + style, name));
+  }
+  const bottom = el("div", "row bottom");
+  const meta = el("div", "meta");
+  const age = formatAge(issue.updated_at);
+  meta.append(
+    el(
+      "span",
+      "score " + (score >= 80 ? "" : score >= 55 ? "medium" : "low"),
+      score + "/100 fit",
+    ),
+  );
+  if (lang) meta.append(el("span", "", lang));
+  meta.append(
+    stat("chat", String(issue.comments)),
+    stat("clock", age === "today" ? "Today" : age + " ago"),
+  );
+  meta.children[meta.children.length - 2].setAttribute(
+    "aria-label",
+    issue.comments + " comments",
+  );
+  const action = button("Start here", "link", () => details(item, root));
+  action.setAttribute("aria-label", "Start here — " + issue.title);
+  action.append(icon("arrow"));
+  bottom.append(meta, action);
+  article.append(head, title);
+  const summary = summarize(issue.body);
+  if (summary) article.append(el("p", "summary", summary));
+  if (tags.childElementCount) article.append(tags);
+  article.append(bottom);
+  return article;
+}
+function render() {
+  const items = savedMode ? [...saved.values()] : rows;
+  const n = items.length;
+  $("saved-count").textContent = saved.size;
+  $("results-count").textContent = savedMode
+    ? n + " saved in this browser · Check availability on GitHub"
+    : n + " loaded of " + total.toLocaleString() + " open issues";
+  list.replaceChildren(...rank(items).map(card));
+  if (!n) {
+    const empty = el("div", "empty");
+    empty.append(
+      el("h3", "", savedMode ? "No saved issues yet" : "No matching issues"),
+      el(
+        "p",
+        "",
+        savedMode
+          ? "Use the bookmark on any issue to save it here."
+          : "Try a different keyword, or include issues with other labels.",
+      ),
+      button(savedMode ? "Explore issues" : "Reset search", "primary", () =>
+        savedMode ? setMode(false) : $("search-form").reset(),
+      ),
+    );
+    list.append(empty);
+  }
+}
+function dialog(title, ...nodes) {
+  const heading = el("h2", "", title);
+  heading.id = "dialog-title";
+  $("panel").replaceChildren(heading, ...nodes);
+  $("info").showModal();
+  $("info").scrollTop = 0;
+}
+function steps(tag, values) {
+  const block = el(tag);
+  block.append(...values.map((v) => el("li", "", v)));
+  return block;
+}
+// A saved issue may have changed since the search. Check only when opened.
+async function checkAvailability(issue, status) {
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  const timeout = setTimeout(cancel, 6500);
+  $("info").addEventListener("close", cancel, { once: true });
+  try {
+    const response = await fetch(
+      issue.repository_url + "/issues/" + issue.number,
+      { signal: controller.signal, cache: "no-store" },
+    );
+    if (!response.ok) throw Error();
+    const data = await response.json();
+    if (data.state !== "open" && data.state !== "closed") throw Error();
+    const assigned = data.assignee || data.assignees?.length;
+    if (data.state === "closed" || data.pull_request) {
+      status.textContent =
+        "This issue is no longer open. Choose another issue.";
+      status.classList.add("warning");
+    } else if (assigned || data.locked) {
+      status.textContent = data.locked
+        ? "Discussion is locked. Check the project guidelines."
+        : "Already assigned. Check with the maintainer before starting.";
+      status.classList.add("warning");
+    } else {
+      status.textContent =
+        "Open and unassigned. Check comments for anyone already working on it.";
+      status.classList.add("available");
+    }
+  } catch {
+    status.textContent =
+      "Could not refresh availability. Check the issue on GitHub before starting.";
+  } finally {
+    clearTimeout(timeout);
+    $("info").removeEventListener("close", cancel);
+  }
+}
+
+function details(item, root) {
+  const { issue, repo, score, reasons, stars } = item;
+  const url = root + "/issues/" + issue.number;
+  const paths = findFilePaths(issue.body);
+  const clues = paths.length
+    ? "Inspect " + paths.join(" and ") + " in the repository."
+    : "Check the README for setup and test commands.";
+  const discussion = new URL(root + "/pulls");
+  discussion.searchParams.set("q", "is:pr is:open " + issue.number);
+  const status = el(
+    "p",
+    "availability",
+    "Checking current availability on GitHub…",
+  );
+  status.setAttribute("role", "status");
+  dialog(
+    issue.title,
+    link(
+      root,
+      repo +
+        (stars !== undefined ? " · " + stars.toLocaleString() + " stars" : ""),
+    ),
+    status,
+    el("h3", "", score + " out of 100 for approachability"),
+    steps("ul", reasons),
+    el("h3", "", "Your first steps"),
+    steps("ol", [
+      "Read the latest comments and confirm the scope with the maintainer.",
+      "Read the contribution guidelines and look for an existing pull request.",
+      clues,
+      "Reproduce the problem, make a focused change and include your test results.",
+    ]),
+    link(root + "/contribute", "Repository contribution guide ↗"),
+    link(discussion.href, "Find related open pull requests ↗"),
+    link(url, "Open issue on GitHub ↗", "primary"),
+  );
+  checkAvailability(issue, status);
+}
+function setMode(savedOnly) {
+  savedMode = savedOnly;
+  $("saved").removeAttribute("aria-current");
+  $("explore").removeAttribute("aria-current");
+  $(savedMode ? "saved" : "explore").setAttribute("aria-current", "page");
+  $("heading").textContent = savedMode ? "Saved issues" : "Explore issues";
+  $("discovery").hidden = $("share").hidden = savedMode;
+  $("message").hidden = true;
+  if (savedMode) {
+    request?.abort();
+    request = null;
+    $("more").hidden = true;
+    list.removeAttribute("aria-busy");
+    render();
+  } else load();
+}
+$("guide").onclick = () =>
+  dialog(
+    "How OpenStart works",
+    el(
+      "p",
+      "",
+      "Search public GitHub issues by topic or repository. Use the language filter for a programming language. Clear the label filter to search beyond beginner issues.",
+    ),
+    el("h3", "", "What does the fit score mean?"),
+    el(
+      "p",
+      "",
+      "The score estimates how approachable a task looks. It rewards beginner labels, clear descriptions, small changes and recent repository activity when available. Broad rewrites lower the score. It is a guide, not a probability.",
+    ),
+    el(
+      "p",
+      "",
+      "Best match shows one strong result per repository first. Check linked pull requests and the latest comments before starting.",
+    ),
+    el("h3", "", "Where does my data go?"),
+    el(
+      "p",
+      "",
+      "Searches go to GitHub. Bookmarks are snapshots stored in this browser. Copying a search link shares your keywords and filters only.",
+    ),
+  );
+$("close").onclick = () => $("info").close();
+$("info").onclick = (e) => {
+  if (e.target !== $("info")) return;
+  const box = e.target.getBoundingClientRect();
+  if (
+    e.clientX < box.left ||
+    e.clientX > box.right ||
+    e.clientY < box.top ||
+    e.clientY > box.bottom
+  )
+    e.target.close();
+};
+$("explore").onclick = () => setMode(false);
+$("saved").onclick = () => setMode(true);
+$("share").onclick = async () => {
+  const url = location.href;
+  try {
+    await navigator.clipboard.writeText(url);
+    notify("Search link copied");
+  } catch {
+    const field = el("input");
+    field.readOnly = true;
+    field.value = url;
+    field.setAttribute("aria-label", "Search link");
+    dialog("Copy your search link", field);
+    field.select();
+  }
+};
+$("search-form").onsubmit = (e) => {
+  e.preventDefault();
+  load();
+};
+$("search-form").onreset = (e) => {
+  e.preventDefault();
+  query.value = language.value = "";
+  label.value = "good first issue";
+  free.checked = true;
+  sort.value = "score";
+  load();
+};
+for (const control of [language, label, free, sort])
+  control.onchange = () => (savedMode ? render() : load());
+$("more").onclick = () => load(true);
+window.addEventListener("storage", (event) => {
+  if (event.key !== savedKey && event.key !== null) return;
+  saved = readSaved();
+  $("saved-count").textContent = saved.size;
+  if (savedMode || rows.length) render();
+});
+restoreFilters();
+$("saved-count").textContent = saved.size;
+load();
