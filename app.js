@@ -160,7 +160,7 @@ let rows = [],
   savedMode = false,
   request,
   timer;
-let saved = readSaved();
+let saved = readSaved() ?? new Map();
 let activeQuery = "";
 
 function el(tag, className, value) {
@@ -211,10 +211,12 @@ function valid(item) {
 }
 function readSaved() {
   try {
-    const items = JSON.parse(localStorage.getItem(savedKey) || "[]");
-    return new Map(items.filter(valid).map((issue) => [issue.id, issue]));
+    const items = JSON.parse(localStorage.getItem(savedKey) ?? "[]");
+    if (!Array.isArray(items) || !items.every(valid)) return null;
+    const records = new Map(items.map((issue) => [issue.id, issue]));
+    return records.size === items.length ? records : null;
   } catch {
-    return new Map();
+    return null;
   }
 }
 function updateSave(b, issue) {
@@ -227,7 +229,13 @@ function updateSave(b, issue) {
 }
 function toggleSaved(b, issue) {
   const removing = saved.has(issue.id);
-  const next = new Map(saved);
+  // The storage event from another tab may still be queued. Apply the
+  // button's intended action to the latest data, never an empty fallback.
+  const next = readSaved();
+  if (!next) {
+    notify("Saved issues could not be read. No changes were made.");
+    return;
+  }
   if (removing) next.delete(issue.id);
   else next.set(issue.id, issue);
   try {
@@ -860,7 +868,12 @@ for (const control of [language, label, free, sort])
 $("more").onclick = () => load(true);
 window.addEventListener("storage", (event) => {
   if (event.key !== savedKey && event.key !== null) return;
-  saved = readSaved();
+  const latest = readSaved();
+  if (!latest) {
+    notify("Saved issues could not be read. No changes were made.");
+    return;
+  }
+  saved = latest;
   $("saved-count").textContent = saved.size;
   if (savedMode || rows.length) render();
 });
