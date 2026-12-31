@@ -168,6 +168,28 @@ class BrowserTests(unittest.TestCase):
         p.click("#message button")
         expect(p.locator("article")).to_have_count(3)
 
+    def test_unreadable_bookmarks_are_not_overwritten(self):
+        for value in ("broken", "{}", '[{"id":1}]'):
+            with self.subTest(value=value):
+                p = self.open()
+                p.evaluate("v => localStorage.setItem('openstart.saved.v1', v)", value)
+                p.locator(".save").first.click()
+                self.assertEqual(p.evaluate("localStorage.getItem('openstart.saved.v1')"), value)
+                expect(p.locator("#notice")).to_contain_text("could not be read")
+
+    def test_bookmark_change_uses_latest_browser_data(self):
+        p = self.open()
+        # Simulate a second tab writing before its storage event arrives.
+        p.evaluate("v => localStorage.setItem('openstart.saved.v1', JSON.stringify(v))", [issue(99)])
+        p.locator(".save").first.click()
+        ids = p.evaluate("JSON.parse(localStorage.getItem('openstart.saved.v1')).map(x => x.id)")
+        self.assertIn(99, ids)
+        self.assertEqual(len(ids), 2)
+        expect(p.locator("#saved-count")).to_have_text("2")
+        p.evaluate("localStorage.removeItem('openstart.saved.v1')")
+        p.locator(".save").first.click()
+        expect(p.locator("#saved-count")).to_have_text("0")
+
     def test_storage_unavailable(self):
         self.page.add_init_script("Storage.prototype.setItem = () => { throw Error() }")
         p = self.open()
