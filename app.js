@@ -524,6 +524,7 @@ function card(item) {
   avatar.append(image);
   repoLink.append(avatar, el("span", "", repo + " #" + issue.number));
   const save = button("", "save", () => toggleSaved(save, issue));
+  save.dataset.issueId = String(issue.id);
   save.append(icon("bookmark"));
   updateSave(save, issue);
   head.append(repoLink, save);
@@ -878,7 +879,14 @@ window.addEventListener("storage", (event) => {
   }
   saved = latest;
   $("saved-count").textContent = saved.size;
-  if (savedMode || rows.length) render();
+  if (savedMode) return render();
+  // In Explore only the bookmark state changes. Replacing the cards would
+  // discard keyboard focus when another tab saves or removes an issue.
+  const byId = new Map(rows.map((issue) => [issue.id, issue]));
+  for (const save of list.querySelectorAll(".save")) {
+    const issue = byId.get(Number(save.dataset.issueId));
+    if (issue) updateSave(save, issue);
+  }
 });
 restoreFilters();
 $("saved-count").textContent = saved.size;
