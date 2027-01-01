@@ -363,15 +363,18 @@ function compact(issue) {
     assigned: !!(issue.assignee || issue.assignees?.length),
   };
 }
-async function load(append = false) {
+async function load({ append = false, retry = false } = {}) {
   request?.abort();
   const controller = new AbortController();
   request = controller;
   const timeout = setTimeout(() => controller.abort(), 15000);
   const number = append ? page + 1 : 1;
   if (!append) {
-    activeQuery = buildQuery();
-    writeURL();
+    // Only a new search should publish the text still being edited.
+    if (!retry) {
+      activeQuery = buildQuery();
+      writeURL();
+    }
     rows = [];
     page = 0;
     total = 0;
@@ -421,7 +424,7 @@ async function load(append = false) {
         : error.message;
     message(
       text,
-      button("Try again", "secondary", () => load(append)),
+      button("Try again", "secondary", () => load({ append, retry: true })),
     );
     const direct = new URL("https://github.com/issues");
     direct.searchParams.set("q", activeQuery);
@@ -717,7 +720,7 @@ function setMode(savedOnly) {
   } else {
     sort.value = exploration.sort;
     if (!page) {
-      load();
+      load({ retry: true });
       return;
     }
     $("message").hidden = !exploration.notice;
@@ -865,7 +868,7 @@ $("search-form").onreset = (e) => {
 };
 for (const control of [language, label, free, sort])
   control.onchange = () => (savedMode ? render() : load());
-$("more").onclick = () => load(true);
+$("more").onclick = () => load({ append: true });
 window.addEventListener("storage", (event) => {
   if (event.key !== savedKey && event.key !== null) return;
   const latest = readSaved();
