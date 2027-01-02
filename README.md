@@ -33,7 +33,7 @@ The [scoring function](app.js) starts at 38 points. A beginner label adds 30. A 
 - No account, API token or build step is required. Your browser contacts GitHub directly for [public issue search](https://docs.github.com/en/rest/search/search#search-issues-and-pull-requests), avatars and issue details.
 - Searches are cached in memory for two minutes. GitHub returns at most 1,000 results per search. If you hit a [rate limit](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api), try your saved issues or retry later.
 - The app checks repository activity for up to six leading candidates. Results still work if this extra data is unavailable.
-- Bookmarks are snapshots in this browser's local storage. Clearing site data removes them. Shared links include your search terms and filters. Only enter public information.
+- Bookmarks are snapshots in this browser's local storage. Clearing site data removes them. Shared links include your submitted search terms and filters. Changing a filter or sort order keeps using the last submitted keywords. Press Enter or choose **Search issues** to apply edits in the search box. Only enter public information.
 
 ## Run locally
 

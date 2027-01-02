@@ -162,6 +162,7 @@ let rows = [],
   timer;
 let saved = readSaved() ?? new Map();
 let activeQuery = "";
+let submittedTerm = "";
 
 function el(tag, className, value) {
   const item = document.createElement(tag);
@@ -255,14 +256,16 @@ function toggleSaved(b, issue) {
   }
 }
 
-function buildQuery() {
-  let term = query.value.replace(/"/g, "").trim().replace(/\s+/g, " ");
+function normalizeTerm(value) {
+  let term = value.replace(/"/g, "").trim().replace(/\s+/g, " ");
   const match = term.match(
     /^https?:\/\/(?:www\.)?github\.com\/([\w.-]+\/[\w.-]+)(?:\/issues(?:\/\d+)?)?\/?(?:[?#].*)?$/i,
   );
   if (match) term = match[1].replace(/\.git$/i, "");
   else if (/^[\w.-]+\/[\w.-]+\/$/.test(term)) term = term.slice(0, -1);
-  query.value = term;
+  return term;
+}
+function buildQuery(term) {
   const parts = ["is:issue", "is:open", "archived:false"];
   if (term)
     parts.push(
@@ -273,12 +276,12 @@ function buildQuery() {
   if (free.checked) parts.push("no:assignee");
   return parts.join(" ");
 }
-function writeURL() {
+function writeURL(term) {
   const url = new URL(location.href);
   url.search = "";
   url.hash = "";
   const params = url.searchParams;
-  if (query.value.trim()) params.set("q", query.value.trim());
+  if (term) params.set("q", term);
   if (language.value) params.set("lang", language.value);
   if (label.value !== "good first issue") params.set("label", label.value);
   if (!free.checked) params.set("assigned", "include");
@@ -363,17 +366,21 @@ function compact(issue) {
     assigned: !!(issue.assignee || issue.assignees?.length),
   };
 }
-async function load({ append = false, retry = false } = {}) {
+async function load({ append = false, retry = false, filtersOnly = false } = {}) {
   request?.abort();
   const controller = new AbortController();
   request = controller;
   const timeout = setTimeout(() => controller.abort(), 15000);
   const number = append ? page + 1 : 1;
   if (!append) {
-    // Only a new search should publish the text still being edited.
     if (!retry) {
-      activeQuery = buildQuery();
-      writeURL();
+      // Changing a filter updates the last search, leaving edits in the input.
+      if (!filtersOnly) {
+        submittedTerm = normalizeTerm(query.value);
+        query.value = submittedTerm;
+      }
+      activeQuery = buildQuery(submittedTerm);
+      writeURL(submittedTerm);
     }
     rows = [];
     page = 0;
@@ -867,7 +874,7 @@ $("search-form").onreset = (e) => {
   load();
 };
 for (const control of [language, label, free, sort])
-  control.onchange = () => (savedMode ? render() : load());
+  control.onchange = () => (savedMode ? render() : load({ filtersOnly: true }));
 $("more").onclick = () => load({ append: true });
 window.addEventListener("storage", (event) => {
   if (event.key !== savedKey && event.key !== null) return;
