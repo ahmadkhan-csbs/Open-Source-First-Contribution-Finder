@@ -168,6 +168,36 @@ class BrowserTests(unittest.TestCase):
         p.click("#message button")
         expect(p.locator("article")).to_have_count(3)
 
+    def test_filter_and_sort_changes_leave_unsubmitted_keywords_local(self):
+        p = self.open("?q=demo%2Fkit")
+        p.fill("#search-input", "private draft")
+        p.select_option("#sort-select", "comments")
+        p.select_option("#language", "Python")
+        p.select_option("#label-filter", "bug")
+        p.uncheck("#unassigned-only")
+        expect(p.locator("article")).to_have_count(3)
+        self.assertEqual(len(self.queries), 5)
+        for request in self.queries:
+            self.assertIn("repo:demo/kit", request["q"][0])
+            self.assertNotIn("private draft", request["q"][0])
+        self.assertEqual(self.queries[-1]["q"], [
+            'is:issue is:open archived:false repo:demo/kit language:Python label:"bug"'
+        ])
+        self.assertEqual(self.queries[-1]["sort"], ["comments"])
+        expect(p.locator("#search-input")).to_have_value("private draft")
+        p.click("#share")
+        self.assertEqual(parse_qs(urlsplit(p.get_by_label("Search link").input_value()).query), {
+            "q": ["demo/kit"], "lang": ["Python"], "label": ["bug"],
+            "assigned": ["include"], "sort": ["comments"],
+        })
+        p.keyboard.press("Escape")
+        p.press("#search-input", "Enter")
+        expect(p.locator("article")).to_have_count(3)
+        self.assertIn('"private draft"', self.queries[-1]["q"][0])
+        p.click(".reset")
+        expect(p.locator("#search-input")).to_have_value("")
+        self.assertEqual(p.url, SITE)
+
     def test_retry_does_not_submit_an_unfinished_query(self):
         self.status = 429
         p = self.open("?q=demo%2Fkit&lang=Python")
