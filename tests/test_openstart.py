@@ -37,7 +37,8 @@ class BrowserTests(unittest.TestCase):
         cls.pw.stop()
 
     def setUp(self):
-        self.page = self.browser.new_page()
+        self.context = self.browser.new_context()
+        self.page = self.context.new_page()
         self.page.set_default_timeout(4000)
         self.page.set_default_navigation_timeout(20000)
         self.errors = []
@@ -50,7 +51,7 @@ class BrowserTests(unittest.TestCase):
         self.page.route("**/*", self.route)
 
     def tearDown(self):
-        self.page.close()
+        self.context.close()
         self.assertEqual(self.errors, [])
 
     def route(self, route):
@@ -245,6 +246,26 @@ class BrowserTests(unittest.TestCase):
         p.evaluate("localStorage.removeItem('openstart.saved.v1')")
         p.locator(".save").first.click()
         expect(p.locator("#saved-count")).to_have_text("0")
+
+    def test_other_tab_bookmarks_preserve_explore_focus(self):
+        p = self.open()
+        other = p.context.new_page()
+        other.route("**/*", self.route)
+        try:
+            other.goto(SITE)
+            other.wait_for_selector("article")
+            action = p.get_by_role("button", name="Start here — Fix docs 3")
+            action.focus()
+            save = p.locator("article").filter(has_text="Fix docs 1").locator(".save")
+            other.locator(".save").first.click()
+            expect(save).to_have_attribute("aria-pressed", "true")
+            expect(action).to_be_focused(timeout=1500)
+            save.focus()
+            other.locator(".save").first.click()
+            expect(save).to_have_attribute("aria-pressed", "false")
+            expect(save).to_be_focused(timeout=1500)
+        finally:
+            other.close()
 
     def test_storage_unavailable(self):
         self.page.add_init_script("Storage.prototype.setItem = () => { throw Error() }")
